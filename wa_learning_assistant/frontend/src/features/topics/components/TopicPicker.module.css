@@ -1,0 +1,38 @@
+.picker {
+  display: grid;
+  gap: var(--space-3);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.chip {
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  cursor: pointer;
+  font-weight: 500;
+}
+.chip:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+}
+.chip:disabled {
+  opacity: 0.55;
+}
+.newRow {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-end;
+}
+.newRow > div {
+  flex: 1;
+}
+.heading {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}

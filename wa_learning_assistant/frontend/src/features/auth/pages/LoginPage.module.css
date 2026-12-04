@@ -1,0 +1,21 @@
+.page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+}
+.panel {
+  width: 100%;
+  max-width: 400px;
+  display: grid;
+  gap: var(--space-4);
+}
+.logo {
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+}
+.hint {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}

@@ -1,0 +1,72 @@
+.section {
+  display: grid;
+  gap: var(--space-3);
+}
+.sectionTitle {
+  font-size: 1rem;
+}
+.recorder {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) 0;
+}
+.recordButton {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: none;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-size: 2.25rem;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgb(79 70 229 / 0.35);
+  transition: transform 0.1s;
+}
+.recordButton:active {
+  transform: scale(0.96);
+}
+.recordButton:disabled {
+  opacity: 0.6;
+}
+.recording {
+  background: var(--color-danger);
+  box-shadow: 0 0 0 0 rgb(220 38 38 / 0.5);
+  animation: pulse 1.4s infinite;
+}
+@keyframes pulse {
+  70% {
+    box-shadow: 0 0 0 18px rgb(220 38 38 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(220 38 38 / 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .recording {
+    animation: none;
+  }
+}
+.timer {
+  font-variant-numeric: tabular-nums;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.hint {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+.row {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  width: 100%;
+}
+.row > * {
+  flex: 1;
+}
+.fileName {
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}

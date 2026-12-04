@@ -1,0 +1,71 @@
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { Alert, Card, ErrorAlert, PageHeader } from '@/components/ui'
+import { type NewNote, type Note, useCreateNote } from '@/features/notes'
+import { TopicInput } from '@/features/topics'
+import { AudioFileUpload } from '../components/AudioFileUpload'
+import styles from '../components/Capture.module.css'
+import { TextNoteForm } from '../components/TextNoteForm'
+import { VoiceRecorder } from '../components/VoiceRecorder'
+
+function savedMessage(note: Note) {
+  if (note.topic_path) return <>Saved to {note.topic_path}.</>
+  if (note.source === 'voice') {
+    return (
+      <>
+        Saved. A notification will ask you for the topic when the transcript is ready.{' '}
+        <Link to={`/inbox/${note.id}`}>Answer now</Link>
+      </>
+    )
+  }
+  return (
+    <>
+      Saved. <Link to={`/inbox/${note.id}`}>Choose its topic</Link>
+    </>
+  )
+}
+
+export function CapturePage() {
+  const [topic, setTopic] = useState('')
+  const [saved, setSaved] = useState<Note | null>(null)
+  const createNote = useCreateNote()
+
+  async function save(note: NewNote) {
+    setSaved(null)
+    const created = await createNote.mutateAsync({ ...note, topic })
+    setSaved(created)
+    return created
+  }
+
+  return (
+    <>
+      <PageHeader title="New note" subtitle="Record or upload a voice note. You file it under a topic afterwards." />
+      <div style={{ display: 'grid', gap: 'var(--space-4)' }}>
+        {saved && <Alert tone="success">{savedMessage(saved)}</Alert>}
+        <ErrorAlert error={createNote.error} />
+        <Card className={styles.section}>
+          <TopicInput
+            value={topic}
+            onChange={setTopic}
+            label="Topic (optional)"
+            placeholder="Leave empty to answer on your phone later"
+          />
+        </Card>
+
+        <Card>
+          <VoiceRecorder busy={createNote.isPending} onSave={(audio, filename) => save({ audio, filename })} />
+        </Card>
+
+        <Card className={styles.section}>
+          <h2 className={styles.sectionTitle}>Upload audio files</h2>
+          <AudioFileUpload busy={createNote.isPending} onSave={(audio, filename) => save({ audio, filename })} />
+        </Card>
+
+        <Card className={styles.section}>
+          <h2 className={styles.sectionTitle}>Or type a note</h2>
+          <TextNoteForm busy={createNote.isPending} onSave={(text) => save({ text })} />
+        </Card>
+      </div>
+    </>
+  )
+}

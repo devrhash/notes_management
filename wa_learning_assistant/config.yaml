@@ -1,0 +1,25 @@
+# Which provider fills each capability. Secrets come from environment variables (see .env.example),
+# never from this file. Switching a provider = changing one line here.
+
+transcriber:
+  provider: deepgram          # deepgram | faster_whisper
+  model: nova-3
+  language: multi             # "multi" handles Hindi-English switching within one note
+  fallback:                   # used when the primary errors (outage, no credit)
+    provider: faster_whisper
+    model: medium
+
+storage:
+  provider: local             # local | s3
+  path: ./data/media          # local only
+  # bucket: learn-notes       # s3 only (endpoint/keys from env)
+
+database:
+  url_env: DATABASE_URL       # falls back to sqlite:///./data/app.db when unset
+
+notifier:
+  provider: webpush           # webpush | console (prints instead of sending; for local testing)
+
+app:
+  recent_topics: 9            # topics shown first when you answer "Which topic?"
+  max_upload_mb: 25
