@@ -23,7 +23,7 @@ export function TopicNotesPage() {
       <ErrorAlert error={error} />
       {notes && notes.length === 0 && <EmptyState title="No notes in this topic yet" />}
       <div style={{ display: 'grid', gap: 'var(--space-3)' }}>
-        {notes?.map((note) => <NoteCard key={note.id} note={note} />)}
+        {notes?.map((note) => <NoteCard key={note.id} note={note} to={`/notes/${note.id}`} />)}
       </div>
     </>
   )

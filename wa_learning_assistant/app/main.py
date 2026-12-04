@@ -37,8 +37,6 @@ def create_app(settings: Settings | None = None, container: Container | None = N
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        if not settings.secrets.app_token:
-            log.warning("APP_TOKEN is not set: every API request will be refused")
         app.state.container = container or build_container(settings)
         yield
 

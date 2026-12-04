@@ -1,7 +1,7 @@
 from fastapi.testclient import TestClient
 
 from app.main import create_app
-from tests.conftest import subscribe
+from tests.conftest import ALICE, BOB, subscribe
 
 OGG = ("note.ogg", b"OggS-fake-audio", "audio/ogg; codecs=opus")
 
@@ -10,21 +10,56 @@ def upload(client, files=None, **form):
     return client.post("/api/notes", files=files or {}, data=form)
 
 
-def test_health_is_public_and_the_rest_needs_the_token(settings, container):
+def test_health_is_public_and_the_rest_needs_a_sign_in(settings, container):
     with TestClient(create_app(settings, container)) as c:
         assert c.get("/api/health").json() == {"ok": True}
         assert c.get("/api/notes").status_code == 401
-        assert c.get("/api/notes", headers={"Authorization": "Bearer wrong"}).status_code == 401
-        assert c.get("/api/auth/check", headers={"Authorization": "Bearer test-token"}).status_code == 200
-
-
-def test_empty_server_token_refuses_everyone(settings, container):
-    container.app_token = ""
-    with TestClient(create_app(settings, container)) as c:
         assert c.get("/api/notes", headers={"Authorization": "Bearer "}).status_code == 401
+        assert c.get("/api/notes", headers={"Authorization": "Bearer wrong"}).status_code == 401
+        me = c.get("/api/me", headers=ALICE)
+        assert me.status_code == 200
+        assert me.json() == {"id": "u-alice", "email": "alice@example.com", "name": "Alice",
+                             "timezone": "UTC", "review_hour": 8}
 
 
-def test_voice_upload_is_transcribed_and_asks_every_device_for_a_topic(client, notifier):
+def test_each_user_sees_only_their_own_notes_topics_and_devices(client, notifier):
+    upload(client, text="alice private", topic="physics")
+    subscribe(client, "https://push.example/alice")
+    subscribe(client, "https://push.example/bob", headers=BOB)
+    bob_note = client.post("/api/notes", data={"text": "bob private"}, headers=BOB).json()
+
+    assert [n["text"] for n in client.get("/api/notes").json()] == ["alice private"]
+    assert [n["text"] for n in client.get("/api/notes", headers=BOB).json()] == ["bob private"]
+    assert client.get("/api/topics", headers=BOB).json() == []
+    assert client.get(f"/api/notes/{bob_note['id']}").status_code == 404  # not shared: looks missing
+    assert client.patch(f"/api/notes/{bob_note['id']}", json={"text": "x"}).status_code == 404
+    assert client.delete(f"/api/notes/{bob_note['id']}").status_code == 404
+
+    # Bob's voice note asks only Bob's devices.
+    client.post("/api/notes", files={"audio": OGG}, headers=BOB)
+    assert notifier.endpoints() == ["https://push.example/bob"]
+    assert client.post("/api/push/test").json() == {"sent": 1}
+    assert notifier.endpoints()[-1] == "https://push.example/alice"
+
+
+def test_same_topic_name_for_two_users_is_two_topics(client):
+    upload(client, text="a", topic="physics/optics")
+    client.post("/api/notes", data={"text": "b", "topic": "physics/optics"}, headers=BOB)
+    assert {t["note_count"] for t in client.get("/api/topics").json()} == {1}
+    assert {t["note_count"] for t in client.get("/api/topics", headers=BOB).json()} == {1}
+
+
+def test_device_moves_to_the_user_who_signed_in_last(client, notifier):
+    subscribe(client, "https://push.example/shared-tablet")
+    subscribe(client, "https://push.example/shared-tablet", headers=BOB)
+    assert client.post("/api/push/test").json() == {"sent": 0}
+    assert client.post("/api/push/test", headers=BOB).json() == {"sent": 1}
+    # Alice cannot remove Bob's device.
+    client.post("/api/push/unsubscribe", json={"endpoint": "https://push.example/shared-tablet"})
+    assert client.post("/api/push/test", headers=BOB).json() == {"sent": 1}
+
+
+def test_voice_upload_is_transcribed_and_asks_every_device_of_the_owner(client, notifier):
     subscribe(client, "https://push.example/phone")
     subscribe(client, "https://push.example/laptop")
     r = upload(client, files={"audio": OGG})
@@ -75,6 +110,11 @@ def test_audio_round_trip_and_delete(client, container):
     assert client.delete(f"/api/notes/{note_id}").status_code == 204
     assert client.get(f"/api/notes/{note_id}").status_code == 404
     assert not any((container.storage.root / "voice").rglob("*.ogg"))
+
+
+def test_audio_is_stored_under_the_owner(client, container):
+    upload(client, files={"audio": OGG})
+    assert [p.parts[-4] for p in (container.storage.root / "voice").rglob("*.ogg")] == ["u-alice"]
 
 
 def test_text_notes_and_topic_listing(client):
@@ -140,9 +180,21 @@ def test_empty_transcript_message(client, notifier, transcriber):
     assert "could not hear any speech" in notifier.last.body
 
 
-
 def test_times_are_sent_as_utc(client):
     note_id = upload(client, text="x", topic="t").json()["id"]
     created = client.get(f"/api/notes/{note_id}").json()["created_at"]  # read back from SQLite
     assert created.endswith(("Z", "+00:00"))
     assert client.get("/api/topics/recent").json()[0]["last_used_at"].endswith(("Z", "+00:00"))
+
+
+def test_old_single_user_database_gives_a_clear_error(tmp_path):
+    import sqlite3
+
+    import pytest
+
+    from app.models import make_session_factory
+
+    db = tmp_path / "old.db"
+    sqlite3.connect(db).execute("create table notes (id integer primary key, text text)").connection.commit()
+    with pytest.raises(RuntimeError, match="single-user version"):
+        make_session_factory(f"sqlite:///{db}")

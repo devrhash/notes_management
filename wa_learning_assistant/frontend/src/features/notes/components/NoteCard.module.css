@@ -15,9 +15,10 @@
   color: var(--color-primary);
   text-decoration: none;
 }
-.text {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+.clamped {
+  max-height: 11em;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 70%, transparent);
 }
 .empty {
   color: var(--color-text-muted);
@@ -34,4 +35,8 @@
   text-decoration: none;
   display: grid;
   gap: var(--space-2);
+}
+.owner {
+  font-weight: 600;
+  color: var(--color-text);
 }

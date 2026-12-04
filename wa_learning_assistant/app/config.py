@@ -29,7 +29,8 @@ class AppConfig(BaseModel):
 
 
 class Secrets(BaseModel):
-    app_token: str = ""  # the password the web app sends with each request
+    supabase_url: str = ""  # https://<project>.supabase.co: the sign-in tokens are checked against its keys
+    supabase_jwt_secret: str = ""  # only for projects that still sign tokens with the legacy shared secret
     vapid_public_key: str = ""
     vapid_private_key: str = ""
     vapid_subject: str = ""  # mailto: or https: contact for the push services
@@ -37,6 +38,7 @@ class Secrets(BaseModel):
     s3_endpoint_url: str = ""
     s3_access_key_id: str = ""
     s3_secret_access_key: str = ""
+    gemini_api_key: str = ""
 
     @classmethod
     def from_env(cls) -> Secrets:
@@ -47,10 +49,20 @@ class Settings(BaseModel):
     transcriber: ProviderConfig
     storage: ProviderConfig
     notifier: ProviderConfig
+    mind_map: ProviderConfig | None = None  # None: hand-made mind maps only
+    questions: ProviderConfig | None = None  # None: no study questions
     database_url: str
     app: AppConfig = AppConfig()
     secrets: Secrets = Secrets()
     frontend_dist: Path | None = ROOT / "frontend" / "dist"  # served at / when it exists
+
+
+def normalize_db_url(url: str) -> str:
+    """Supabase and most hosts give postgres:// or postgresql://; SQLAlchemy needs the psycopg (v3) driver name."""
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url.removeprefix(prefix)
+    return url
 
 
 def load_settings(config_path: Path | None = None) -> Settings:
@@ -62,7 +74,9 @@ def load_settings(config_path: Path | None = None) -> Settings:
         transcriber=raw["transcriber"],
         storage=raw["storage"],
         notifier=raw["notifier"],
-        database_url=os.environ.get(db_env) or default_db,
+        mind_map=raw.get("mind_map"),
+        questions=raw.get("questions"),
+        database_url=normalize_db_url(os.environ.get(db_env) or default_db),
         app=raw.get("app") or {},
         secrets=Secrets.from_env(),
     )

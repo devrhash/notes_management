@@ -1,10 +1,13 @@
-"""The JSON API under /api. Every route except /api/health needs the bearer token."""
+"""The JSON API under /api. Every route except /api/health needs a Supabase sign-in token."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from app.api import notes, push, topics
-from app.api.deps import require_token
+from fastapi import APIRouter, Depends, HTTPException, status
+
+from app.api import notes, push, reviews, shared, topics
+from app.api.deps import DbDep, UserDep, current_user
+from app.api.schemas import MeOut, MeUpdate
 
 api_router = APIRouter(prefix="/api")
 
@@ -14,16 +17,37 @@ def health():
     return {"ok": True}
 
 
-_private = APIRouter(dependencies=[Depends(require_token)])
+_private = APIRouter(dependencies=[Depends(current_user)])
 
 
-@_private.get("/auth/check", tags=["meta"])
-def auth_check():
-    """The web app calls this to test a token on the sign-in screen."""
-    return {"ok": True}
+def _me(user) -> MeOut:
+    return MeOut(id=user.id, email=user.email, name=user.name, timezone=user.timezone, review_hour=user.review_hour)
+
+
+@_private.get("/me", response_model=MeOut, tags=["meta"])
+def me(user: UserDep):
+    """The signed-in user. The web app calls this after sign-in; it also makes the users row."""
+    return _me(user)
+
+
+@_private.patch("/me", response_model=MeOut, tags=["meta"])
+def update_me(body: MeUpdate, db: DbDep, user: UserDep):
+    """The web app sends the browser's time zone, so the daily review reminder comes at your morning."""
+    if body.timezone is not None:
+        try:
+            ZoneInfo(body.timezone)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Unknown time zone") from None
+        user.timezone = body.timezone
+    if body.review_hour is not None:
+        user.review_hour = body.review_hour
+    db.commit()
+    return _me(user)
 
 
 _private.include_router(notes.router)
+_private.include_router(shared.router)
+_private.include_router(reviews.router)
 _private.include_router(topics.router)
 _private.include_router(push.router)
 api_router.include_router(_private)

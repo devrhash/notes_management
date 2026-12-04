@@ -50,3 +50,55 @@ class PushMessage:
 class Notifier(Protocol):
     def send(self, target: PushTarget, message: PushMessage) -> None:
         """Deliver one notification. Raise SubscriptionGone if the target no longer exists."""
+
+
+class InvalidToken(Exception):
+    """The sign-in token is missing, expired, or not signed by our auth provider."""
+
+
+@dataclass(frozen=True)
+class Identity:
+    """Who sent the request, as the auth provider says."""
+
+    user_id: str
+    email: str
+    display_name: str = ""
+
+
+class TokenVerifier(Protocol):
+    def verify(self, token: str) -> Identity:
+        """Check the token's signature and expiry. Raise InvalidToken if it is not good."""
+
+
+class MindMapError(Exception):
+    pass
+
+
+class MindMapUnavailable(MindMapError):
+    """No provider or no API key is set up on the server."""
+
+
+class MindMapper(Protocol):
+    def generate(self, text: str) -> list[tuple[str, str]]:
+        """Read a note and return the links between its ideas as (from, to) pairs. Raise MindMapError on failure."""
+
+
+class QuestionError(Exception):
+    pass
+
+
+class QuestionsUnavailable(QuestionError):
+    """No provider or no API key is set up on the server."""
+
+
+@dataclass(frozen=True)
+class GeneratedQuestion:
+    kind: str  # "qa" or "cloze"
+    prompt: str
+    answer: str
+    evidence: str  # the exact sentence of the note that gives the answer
+
+
+class QuestionMaker(Protocol):
+    def generate(self, text: str) -> list[GeneratedQuestion]:
+        """Read one part of a note and return study questions. Raise QuestionError on failure."""

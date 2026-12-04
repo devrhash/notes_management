@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { App } from '@/app/App'
 import { registerServiceWorker } from '@/features/notifications'
 import '@/styles/global.css'
+import '@/styles/prose.css'
 
 registerServiceWorker().catch((e) => console.warn('Service worker registration failed', e))
 

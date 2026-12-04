@@ -23,4 +23,5 @@ export const notesApi = {
   update: (id: number, update: NoteUpdate) => http.patch<Note>(`/notes/${id}`, update),
   remove: (id: number) => http.delete(`/notes/${id}`),
   audio: (id: number) => apiRequest<Blob>(`/notes/${id}/audio`, { blob: true }),
+  generateMindMap: (id: number) => http.post<Note>(`/notes/${id}/mind-map/generate`),
 }

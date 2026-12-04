@@ -1,0 +1,116 @@
+.card {
+  display: grid;
+  gap: var(--space-4);
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  font-size: 0.8125rem;
+  color: var(--color-text-muted);
+}
+.prompt {
+  font-size: 1.25rem;
+  line-height: 1.5;
+  font-weight: 600;
+}
+.blank {
+  display: inline-block;
+  min-width: 4em;
+  margin: 0 0.15em;
+  border-bottom: 2px solid var(--color-primary);
+  text-align: center;
+}
+.filled {
+  color: var(--color-primary);
+}
+.answer {
+  font-size: 1.125rem;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-primary-soft);
+}
+.evidence {
+  font-size: 0.875rem;
+  color: var(--color-text-muted);
+  border-left: 3px solid var(--color-border);
+  padding-left: var(--space-3);
+}
+.ratings {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-2);
+}
+.rating {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  padding: var(--space-2) var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  cursor: pointer;
+  font-weight: 600;
+}
+.rating small {
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+.again {
+  border-color: var(--color-danger);
+  color: var(--color-danger);
+}
+.easy {
+  border-color: var(--color-success);
+  color: var(--color-success);
+}
+.links {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: 0.875rem;
+}
+.linkButton {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  font-size: 0.875rem;
+}
+.progress {
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-muted);
+  overflow: hidden;
+}
+.progressBar {
+  height: 100%;
+  background: var(--color-primary);
+  transition: width 0.2s;
+}
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.item {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  font-size: 0.9375rem;
+}
+.itemHead {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+}
+.itemPrompt {
+  flex: 1;
+  font-weight: 600;
+}

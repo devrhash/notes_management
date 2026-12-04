@@ -9,11 +9,6 @@ transcriber:
     provider: faster_whisper
     model: medium
 
-storage:
-  provider: local             # local | s3
-  path: ./data/media          # local only
-  # bucket: learn-notes       # s3 only (endpoint/keys from env)
-
 database:
   url_env: DATABASE_URL       # falls back to sqlite:///./data/app.db when unset
 
@@ -23,3 +18,18 @@ notifier:
 app:
   recent_topics: 9            # topics shown first when you answer "Which topic?"
   max_upload_mb: 25
+
+storage:
+  provider: s3
+  bucket: voice-notes       # the same name as the bucket in Supabase
+  region: ap-south-1
+  path_style: true
+
+mind_map:                     # remove this section to allow hand-made mind maps only
+  provider: gemini            # the key comes from GEMINI_API_KEY in .env
+  model: gemini-2.5-flash     # any Gemini model that supports JSON output; check ai.google.dev for current names
+
+questions:                    # study questions; remove this section to turn them off
+  provider: gemini            # the key comes from GEMINI_API_KEY in .env
+  model: gemini-2.5-flash
+  max_per_chunk: 5            # at most this many questions from each part (100-400 words) of a note

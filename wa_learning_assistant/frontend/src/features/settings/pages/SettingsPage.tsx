@@ -3,7 +3,7 @@ import { useAuth } from '@/features/auth'
 import { NotificationSettings } from '@/features/notifications'
 
 export function SettingsPage() {
-  const { signOut } = useAuth()
+  const { signOut, email, name } = useAuth()
 
   return (
     <>
@@ -15,7 +15,13 @@ export function SettingsPage() {
         </Card>
         <Card style={{ display: 'grid', gap: 'var(--space-3)' }}>
           <h2 style={{ fontSize: '1rem' }}>Account</h2>
-          <p style={{ color: 'var(--color-text-muted)' }}>Sign out removes the token from this device only.</p>
+          <p>
+            Signed in as <strong>{name || email}</strong>
+            {name && <span style={{ color: 'var(--color-text-muted)' }}> · {email}</span>}
+          </p>
+          <p style={{ color: 'var(--color-text-muted)' }}>
+            Sign out works on this device only. This device then stops getting your notifications.
+          </p>
           <Button variant="secondary" onClick={signOut}>
             Sign out
           </Button>

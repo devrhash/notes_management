@@ -63,6 +63,15 @@ export async function unsubscribe(): Promise<void> {
 }
 
 /**
+ * At sign-out: tell the server to stop sending this user's notifications to this device.
+ * The browser subscription stays, so the next user who signs in here gets it after syncSubscription.
+ */
+export async function forgetDeviceOnServer(): Promise<void> {
+  const subscription = await getSubscription().catch(() => null)
+  if (subscription) await pushApi.remove(subscription.endpoint).catch(() => undefined)
+}
+
+/**
  * At app start: if this device has push turned on, send its subscription again.
  * This repairs the server list after a database reset, a key change, or a renewed subscription.
  */

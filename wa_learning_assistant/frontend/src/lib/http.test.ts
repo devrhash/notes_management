@@ -1,5 +1,13 @@
 import { ApiError, apiRequest } from './http'
-import { tokenStore } from './tokenStore'
+
+const session = vi.hoisted(() => ({ token: 'secret' as string | null, cleared: 0 }))
+
+vi.mock('@/lib/session', () => ({
+  getAccessToken: async () => session.token,
+  clearSession: async () => {
+    session.cleared += 1
+  },
+}))
 
 function reply(status: number, body?: unknown) {
   return new Response(body === undefined ? null : JSON.stringify(body), {
@@ -14,12 +22,13 @@ describe('apiRequest', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', fetchMock)
     fetchMock.mockReset()
-    tokenStore.set('secret')
+    session.token = 'secret'
+    session.cleared = 0
   })
 
   afterEach(() => vi.unstubAllGlobals())
 
-  it('sends the stored token and JSON body', async () => {
+  it('sends the access token and JSON body', async () => {
     fetchMock.mockResolvedValue(reply(200, { id: 1 }))
     await expect(apiRequest('/notes/1', { method: 'PATCH', json: { topic: 'x' } })).resolves.toEqual({ id: 1 })
     const [url, init] = fetchMock.mock.calls[0]!
@@ -30,21 +39,28 @@ describe('apiRequest', () => {
     expect(init?.body).toBe('{"topic":"x"}')
   })
 
+  it('sends no Authorization header when signed out', async () => {
+    session.token = null
+    fetchMock.mockResolvedValue(reply(200, { ok: true }))
+    await apiRequest('/health')
+    expect(new Headers(fetchMock.mock.calls[0]![1]?.headers).has('Authorization')).toBe(false)
+  })
+
   it('turns a FastAPI error into an ApiError with its detail', async () => {
     fetchMock.mockResolvedValue(reply(404, { detail: 'Note not found' }))
     await expect(apiRequest('/notes/9')).rejects.toEqual(new ApiError(404, 'Note not found'))
   })
 
-  it('signs out when the stored token is refused', async () => {
-    fetchMock.mockResolvedValue(reply(401, { detail: 'Missing or wrong token' }))
+  it('signs out when the server refuses the sign-in', async () => {
+    fetchMock.mockResolvedValue(reply(401, { detail: 'Missing or expired sign-in' }))
     await expect(apiRequest('/notes')).rejects.toBeInstanceOf(ApiError)
-    expect(tokenStore.get()).toBeNull()
+    expect(session.cleared).toBe(1)
   })
 
-  it('keeps the stored token when a candidate token is refused', async () => {
-    fetchMock.mockResolvedValue(reply(401, { detail: 'Missing or wrong token' }))
-    await expect(apiRequest('/auth/check', { token: 'guess' })).rejects.toBeInstanceOf(ApiError)
-    expect(tokenStore.get()).toBe('secret')
+  it('does not sign out for other errors', async () => {
+    fetchMock.mockResolvedValue(reply(403, { detail: 'Only the owner can do this' }))
+    await expect(apiRequest('/notes/1', { method: 'DELETE' })).rejects.toEqual(new ApiError(403, 'Only the owner can do this'))
+    expect(session.cleared).toBe(0)
   })
 
   it('returns undefined for 204', async () => {

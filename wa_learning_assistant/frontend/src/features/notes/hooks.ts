@@ -67,6 +67,15 @@ export function useUpdateNote() {
   })
 }
 
+/** Ask the AI for a first mind map; it replaces the current one. */
+export function useGenerateMindMap() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (id: number) => notesApi.generateMindMap(id),
+    onSuccess: (note) => queryClient.setQueryData(noteKeys.detail(note.id), note),
+  })
+}
+
 export function useDeleteNote() {
   const queryClient = useQueryClient()
   const invalidate = useInvalidateAll()

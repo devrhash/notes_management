@@ -31,15 +31,20 @@ class LocalStorage:
 class S3Storage:
     """Works with AWS S3, Cloudflare R2 and Supabase Storage. Needs: pip install boto3."""
 
-    def __init__(self, bucket: str, endpoint_url: str = "", access_key_id: str = "", secret_access_key: str = ""):
+    def __init__(self, bucket: str, endpoint_url: str = "", access_key_id: str = "", secret_access_key: str = "",
+                 region: str = "", path_style: bool = False):
         import boto3
+        from botocore.config import Config
 
         self.bucket = bucket
         self.client = boto3.client(
             "s3",
             endpoint_url=endpoint_url or None,
+            region_name=region or None,
             aws_access_key_id=access_key_id or None,
             aws_secret_access_key=secret_access_key or None,
+            # Supabase Storage accepts only path-style URLs (endpoint/bucket/key).
+            config=Config(signature_version="s3v4", s3={"addressing_style": "path" if path_style else "auto"}),
         )
 
     def put(self, key: str, data: bytes, content_type: str) -> str:

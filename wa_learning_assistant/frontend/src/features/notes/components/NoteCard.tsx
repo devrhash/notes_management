@@ -6,6 +6,7 @@ import type { Note } from '../types'
 import { NoteAudio } from './NoteAudio'
 import styles from './NoteCard.module.css'
 import { NoteStatusBadge } from './NoteStatusBadge'
+import { NoteText } from './NoteText'
 
 interface NoteCardProps {
   note: Note
@@ -20,19 +21,22 @@ export function NoteCard({ note, to, showAudio = true, actions }: NoteCardProps)
     <div className={styles.meta}>
       <NoteStatusBadge note={note} />
       <span>{formatWhen(note.created_at)}</span>
+      {!note.is_owner && <span className={styles.owner}>From {note.owner.name}</span>}
       {/* A link cannot hold another link, so the topic is plain text inside a linked card. */}
       {note.topic_path &&
-        (to ? (
+        (to || note.topic_id === null ? (
           <span className={styles.topic}>{note.topic_path}</span>
         ) : (
           <Link className={styles.topic} to={`/topics/${note.topic_id}`}>
             {note.topic_path}
           </Link>
         ))}
+      {note.mind_map.edges.length > 0 && <span title="Has a mind map">🧠</span>}
     </div>
   )
   const text = note.text ? (
-    <p className={styles.text}>{note.text}</p>
+    // In a list (a linked card), long notes are cut; the note page shows all of the text.
+    <NoteText markdown={note.text} className={to ? styles.clamped : undefined} />
   ) : (
     <p className={styles.empty}>{note.status === 'processing' ? 'Transcript on its way…' : 'No text'}</p>
   )

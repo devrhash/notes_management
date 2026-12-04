@@ -1,5 +1,5 @@
 import { API_BASE_URL } from '@/config/env'
-import { tokenStore } from '@/lib/tokenStore'
+import { clearSession, getAccessToken } from '@/lib/session'
 
 export class ApiError extends Error {
   readonly status: number
@@ -17,8 +17,6 @@ export interface RequestOptions {
   json?: unknown
   /** Sent as is, for example FormData. */
   body?: BodyInit
-  /** Use this token instead of the stored one (the sign-in screen tests a token before it keeps it). */
-  token?: string
   /** Read the reply as a Blob (audio). */
   blob?: boolean
   signal?: AbortSignal
@@ -39,7 +37,7 @@ async function errorMessage(res: Response): Promise<string> {
 
 export async function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers = new Headers({ Accept: 'application/json' })
-  const token = options.token ?? tokenStore.get()
+  const token = await getAccessToken()
   if (token) headers.set('Authorization', `Bearer ${token}`)
 
   let body = options.body
@@ -55,7 +53,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     signal: options.signal,
   })
 
-  if (res.status === 401 && options.token === undefined) tokenStore.clear() // the stored token is wrong: sign out
+  if (res.status === 401) await clearSession() // the server refused the sign-in: go back to the sign-in page
   if (!res.ok) throw new ApiError(res.status, await errorMessage(res))
   if (res.status === 204) return undefined as T
   return (options.blob ? res.blob() : res.json()) as Promise<T>

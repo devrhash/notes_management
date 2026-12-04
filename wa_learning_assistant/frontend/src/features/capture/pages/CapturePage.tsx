@@ -1,11 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { Alert, Card, ErrorAlert, PageHeader } from '@/components/ui'
+import { Alert, Card, ErrorAlert, PageHeader, buttonClassName } from '@/components/ui'
 import { type NewNote, type Note, useCreateNote } from '@/features/notes'
 import { TopicInput } from '@/features/topics'
 import { AudioFileUpload } from '../components/AudioFileUpload'
 import styles from '../components/Capture.module.css'
-import { TextNoteForm } from '../components/TextNoteForm'
 import { VoiceRecorder } from '../components/VoiceRecorder'
 
 function savedMessage(note: Note) {
@@ -39,7 +38,7 @@ export function CapturePage() {
 
   return (
     <>
-      <PageHeader title="New note" subtitle="Record or upload a voice note. You file it under a topic afterwards." />
+      <PageHeader title="New note" subtitle="Record, upload or write a note. You can file it under a topic afterwards." />
       <div style={{ display: 'grid', gap: 'var(--space-4)' }}>
         {saved && <Alert tone="success">{savedMessage(saved)}</Alert>}
         <ErrorAlert error={createNote.error} />
@@ -62,8 +61,13 @@ export function CapturePage() {
         </Card>
 
         <Card className={styles.section}>
-          <h2 className={styles.sectionTitle}>Or type a note</h2>
-          <TextNoteForm busy={createNote.isPending} onSave={(text) => save({ text })} />
+          <h2 className={styles.sectionTitle}>Or write a note</h2>
+          <p style={{ color: 'var(--color-text-muted)' }}>
+            Opens a full-screen editor with bold, italic, capitals, headings, lists and checklists.
+          </p>
+          <Link className={buttonClassName({ variant: 'secondary', block: true })} to="/write" state={{ topic }}>
+            ✍️ Write a note
+          </Link>
         </Card>
       </div>
     </>
