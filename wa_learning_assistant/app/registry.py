@@ -5,13 +5,23 @@ from collections.abc import Callable
 from typing import Any
 
 from app.adapters.auth import SupabaseTokenVerifier
-from app.adapters.mindmappers import GeminiMindMapper
+from app.adapters.llms import LLMFactory
+from app.adapters.mindmappers import LLMMindMapper
 from app.adapters.notifiers import ConsoleNotifier, WebPushNotifier
-from app.adapters.questionmakers import GeminiQuestionMaker
+from app.adapters.questionmakers import LLMQuestionMaker
 from app.adapters.storage import LocalStorage, S3Storage
 from app.adapters.transcribers import DeepgramTranscriber, FallbackTranscriber, FasterWhisperTranscriber
+from app.adapters.wordexplainers import LLMWordExplainer
 from app.config import ProviderConfig, Secrets
-from app.interfaces import MindMapper, Notifier, QuestionMaker, Storage, TokenVerifier, Transcriber
+from app.interfaces import (
+    MindMapper,
+    Notifier,
+    QuestionMaker,
+    Storage,
+    TokenVerifier,
+    Transcriber,
+    WordExplainer,
+)
 
 Factory = Callable[[dict[str, Any], Secrets], Any]
 
@@ -31,13 +41,6 @@ NOTIFIERS: dict[str, Factory] = {
     "console": lambda o, s: ConsoleNotifier(),
 }
 
-MIND_MAPPERS: dict[str, Factory] = {
-    "gemini": lambda o, s: GeminiMindMapper(api_key=s.gemini_api_key, **o),
-}
-
-QUESTION_MAKERS: dict[str, Factory] = {
-    "gemini": lambda o, s: GeminiQuestionMaker(api_key=s.gemini_api_key, **o),
-}
 
 
 def _build(table: dict[str, Factory], cfg: ProviderConfig, secrets: Secrets, kind: str):
@@ -64,11 +67,20 @@ def build_notifier(cfg: ProviderConfig, secrets: Secrets) -> Notifier:
 
 
 def build_mind_mapper(cfg: ProviderConfig | None, secrets: Secrets) -> MindMapper | None:
-    return _build(MIND_MAPPERS, cfg, secrets, "mind_map") if cfg else None
+    """The provider (gemini | claude | openai) comes from config.yaml; LLMFactory picks the adapter."""
+    return LLMMindMapper(LLMFactory.from_config(cfg, secrets)) if cfg else None
 
 
 def build_question_maker(cfg: ProviderConfig | None, secrets: Secrets) -> QuestionMaker | None:
-    return _build(QUESTION_MAKERS, cfg, secrets, "questions") if cfg else None
+    if cfg is None:
+        return None
+    llm = LLMFactory.from_config(cfg, secrets, skip=("max_per_chunk",))
+    return LLMQuestionMaker(llm, max_per_chunk=cfg.options().get("max_per_chunk", 5))
+
+
+def build_word_explainer(cfg: ProviderConfig | None, secrets: Secrets) -> WordExplainer | None:
+    """Explains the words that you highlight in a note. The provider comes from config.yaml."""
+    return LLMWordExplainer(LLMFactory.from_config(cfg, secrets)) if cfg else None
 
 
 def build_token_verifier(secrets: Secrets) -> TokenVerifier:

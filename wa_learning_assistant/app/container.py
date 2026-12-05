@@ -6,7 +6,15 @@ from dataclasses import dataclass
 from sqlalchemy.orm import sessionmaker
 
 from app.config import AppConfig, Settings
-from app.interfaces import MindMapper, Notifier, QuestionMaker, Storage, TokenVerifier, Transcriber
+from app.interfaces import (
+    MindMapper,
+    Notifier,
+    QuestionMaker,
+    Storage,
+    TokenVerifier,
+    Transcriber,
+    WordExplainer,
+)
 from app.models import make_session_factory
 from app.registry import (
     build_mind_mapper,
@@ -15,7 +23,9 @@ from app.registry import (
     build_storage,
     build_token_verifier,
     build_transcriber,
+    build_word_explainer,
 )
+from app.repositories import UnitOfWork, UnitOfWorkFactory
 
 
 @dataclass
@@ -29,6 +39,11 @@ class Container:
     question_maker: QuestionMaker | None
     cfg: AppConfig
     vapid_public_key: str
+    word_explainer: WordExplainer | None = None  # None: no word look-up
+
+    def unit_of_work(self) -> UnitOfWork:
+        """A new session and its repositories. Use it in a with block, so the session closes."""
+        return UnitOfWorkFactory(self.session_factory)()
 
 
 def build_container(settings: Settings) -> Container:
@@ -42,4 +57,5 @@ def build_container(settings: Settings) -> Container:
         question_maker=build_question_maker(settings.questions, settings.secrets),
         cfg=settings.app,
         vapid_public_key=settings.secrets.vapid_public_key,
+        word_explainer=build_word_explainer(settings.word_details, settings.secrets),
     )

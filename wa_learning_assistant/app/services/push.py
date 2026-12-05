@@ -3,47 +3,57 @@ from __future__ import annotations
 
 import logging
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
-
 from app.interfaces import Notifier, PushMessage, PushTarget, SubscriptionGone
 from app.models import Note, PushSubscription
+from app.repositories import UnitOfWork
 from app.textformat import plain_text
 
 log = logging.getLogger(__name__)
 
 
-def subscribe(db: Session, user_id: str, endpoint: str, p256dh: str, auth: str,
+def subscribe(uow: UnitOfWork, user_id: str, endpoint: str, p256dh: str, auth: str,
               user_agent: str = "") -> PushSubscription:
     """A device belongs to the user who signed in on it last, so a shared device moves to the new user."""
-    sub = db.scalars(select(PushSubscription).where(PushSubscription.endpoint == endpoint)).first()
+    sub = uow.push_subscriptions.by_endpoint(endpoint)
     if sub is None:
-        sub = PushSubscription(endpoint=endpoint)
-        db.add(sub)
+        sub = uow.push_subscriptions.add(PushSubscription(endpoint=endpoint))
     sub.user_id, sub.p256dh, sub.auth, sub.user_agent = user_id, p256dh, auth, user_agent[:255]
-    db.flush()
+    uow.flush()
     return sub
 
 
-def unsubscribe(db: Session, user_id: str, endpoint: str) -> None:
-    sub = db.scalars(select(PushSubscription).where(PushSubscription.endpoint == endpoint,
-                                                    PushSubscription.user_id == user_id)).first()
+def unsubscribe(uow: UnitOfWork, user_id: str, endpoint: str) -> None:
+    sub = uow.push_subscriptions.by_endpoint(endpoint, user_id=user_id)
     if sub is not None:
-        db.delete(sub)
+        uow.push_subscriptions.delete(sub)
 
 
-def notify_user(db: Session, notifier: Notifier, user_id: str, message: PushMessage) -> int:
-    """Send to each device of one user; drop devices the push service no longer knows. Return how many got it."""
-    sent = 0
-    for sub in list(db.scalars(select(PushSubscription).where(PushSubscription.user_id == user_id))):
+def notify_user(uow: UnitOfWork, notifier: Notifier, user_id: str, message: PushMessage) -> int:
+    """Send to each device of one user; drop devices the push service no longer knows. Return how many got it.
+    It ends the current transaction first: the work before it is saved, and no connection is held while the push
+    services answer. The devices that are gone are deleted in the next transaction."""
+    return notify_many(uow, notifier, [user_id], message)
+
+
+def notify_many(uow: UnitOfWork, notifier: Notifier, user_ids: list[str], message: PushMessage) -> int:
+    """notify_user for each of these users, with one database read before the slow sends."""
+    targets = [(sub.id, PushTarget(sub.endpoint, sub.p256dh, sub.auth))
+               for user_id in user_ids for sub in uow.push_subscriptions.for_user(user_id)]
+    uow.end_transaction()
+    sent, gone = 0, []
+    for sub_id, target in targets:
         try:
-            notifier.send(PushTarget(sub.endpoint, sub.p256dh, sub.auth), message)
+            notifier.send(target, message)
             sent += 1
         except SubscriptionGone:
-            log.info("Removing expired push subscription %s", sub.id)
-            db.delete(sub)
+            log.info("Removing expired push subscription %s", sub_id)
+            gone.append(sub_id)
         except Exception:
-            log.exception("Push to subscription %s failed", sub.id)
+            log.exception("Push to subscription %s failed", sub_id)
+    for sub_id in gone:
+        sub = uow.push_subscriptions.get(sub_id)
+        if sub is not None:
+            uow.push_subscriptions.delete(sub)
     return sent
 
 

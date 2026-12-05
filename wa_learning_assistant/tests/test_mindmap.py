@@ -4,7 +4,8 @@ import httpx
 import pytest
 
 from app import mindmap
-from app.adapters.mindmappers import GeminiMindMapper
+from app.adapters.llms import GeminiLLM
+from app.adapters.mindmappers import LLMMindMapper
 from app.config import ProviderConfig, Secrets
 from app.interfaces import MindMapError, MindMapUnavailable
 from app.registry import build_mind_mapper
@@ -75,26 +76,30 @@ def test_gemini_adapter_asks_for_json_and_reads_edges():
         edges = {"edges": [{"from": "A", "to": "B"}, {"from": "C", "to": " "}]}
         return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": json.dumps(edges)}]}}]})
 
-    g = GeminiMindMapper("key", model="gemini-test", client=httpx.Client(transport=httpx.MockTransport(handler)))
+    g = LLMMindMapper(GeminiLLM("key", model="gemini-test",
+                                client=httpx.Client(transport=httpx.MockTransport(handler))))
     assert g.generate("note text") == [("A", "B")]
     assert seen["url"].endswith("/models/gemini-test:generateContent") and seen["key"] == "key"
     assert seen["body"]["generationConfig"]["responseMimeType"] == "application/json"
     assert seen["body"]["contents"][0]["parts"][0]["text"] == "note text"
+    schema = seen["body"]["generationConfig"]["responseSchema"]
+    assert schema["type"] == "OBJECT" and "additionalProperties" not in schema  # Gemini's own schema form
 
 
 def test_gemini_errors():
     with pytest.raises(MindMapUnavailable):
-        GeminiMindMapper("").generate("x")
-    bad = GeminiMindMapper("k", client=httpx.Client(transport=httpx.MockTransport(
-        lambda r: httpx.Response(429, json={"error": "quota"}))))
+        LLMMindMapper(GeminiLLM("")).generate("x")
+    bad = LLMMindMapper(GeminiLLM("k", client=httpx.Client(transport=httpx.MockTransport(
+        lambda r: httpx.Response(429, json={"error": "quota"})))))
     with pytest.raises(MindMapError):
         bad.generate("x")
-    junk = GeminiMindMapper("k", client=httpx.Client(transport=httpx.MockTransport(
-        lambda r: httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "not json"}]}}]}))))
+    junk = LLMMindMapper(GeminiLLM("k", client=httpx.Client(transport=httpx.MockTransport(
+        lambda r: httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "not json"}]}}]})))))
     with pytest.raises(MindMapError):
         junk.generate("x")
 
 
 def test_registry_mind_mapper_is_optional():
     assert build_mind_mapper(None, Secrets()) is None
-    assert isinstance(build_mind_mapper(ProviderConfig(provider="gemini"), Secrets()), GeminiMindMapper)
+    m = build_mind_mapper(ProviderConfig(provider="gemini"), Secrets())
+    assert isinstance(m, LLMMindMapper) and isinstance(m.llm, GeminiLLM)

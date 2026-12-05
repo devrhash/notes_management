@@ -5,10 +5,10 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, Field
-from sqlalchemy.orm import Session
 
-from app import mindmap, topics
-from app.models import Note, NoteComment, NoteShare, Question, Topic, User
+from app import mindmap
+from app.models import Note, NoteComment, NoteShare, Question, Topic, User, Word
+from app.services.words import details_of
 from app.textformat import MAX_NOTE_MARKDOWN
 
 
@@ -166,13 +166,41 @@ class TopicOut(BaseModel):
     last_used_at: UtcDatetime | None
 
     @classmethod
-    def of(cls, db: Session, t: Topic) -> TopicOut:
+    def of(cls, t: Topic, note_count: int) -> TopicOut:
         return cls(id=t.id, title=t.title, path=t.path, parent_id=t.parent_id,
-                   note_count=topics.note_count(db, t), last_used_at=t.last_used_at)
+                   note_count=note_count, last_used_at=t.last_used_at)
 
 
 class TopicCreate(BaseModel):
     path: str = Field(min_length=1, max_length=400)
+
+
+class WordIn(BaseModel):
+    note_id: int
+    term: str = Field(min_length=1, max_length=200, description="The highlighted text")
+
+
+class WordOut(BaseModel):
+    """A highlighted word and the details from the AI (general knowledge, not from the note)."""
+
+    id: int
+    term: str
+    topic_id: int
+    topic_path: str
+    visit_count: int
+    created_at: UtcDatetime
+    last_visited_at: UtcDatetime | None
+    summary: str
+    explanation: str
+    examples: list[str]
+    related: list[str]
+
+    @classmethod
+    def of(cls, w: Word) -> WordOut:
+        d = details_of(w)
+        return cls(id=w.id, term=w.term, topic_id=w.topic_id, topic_path=w.topic.path, visit_count=w.visit_count,
+                   created_at=w.created_at, last_visited_at=w.last_visited_at, summary=d.summary,
+                   explanation=d.explanation, examples=list(d.examples), related=list(d.related))
 
 
 class PushKeys(BaseModel):

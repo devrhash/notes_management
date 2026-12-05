@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Header, HTTPException, status
 
-from app.api.deps import ContainerDep, DbDep, UserDep
+from app.api.deps import ContainerDep, UowDep, UserDep
 from app.api.schemas import PublicKeyOut, PushEndpoint, PushSubscriptionIn, SentOut
 from app.interfaces import PushMessage
 from app.services import push as svc
@@ -21,22 +21,19 @@ def public_key(c: ContainerDep):
 
 
 @router.post("/subscriptions", status_code=status.HTTP_204_NO_CONTENT)
-def subscribe(body: PushSubscriptionIn, db: DbDep, user: UserDep, user_agent: Annotated[str, Header()] = ""):
-    svc.subscribe(db, user.id, body.endpoint, body.keys.p256dh, body.keys.auth, user_agent)
-    db.commit()
+def subscribe(body: PushSubscriptionIn, uow: UowDep, user: UserDep, user_agent: Annotated[str, Header()] = ""):
+    svc.subscribe(uow, user.id, body.endpoint, body.keys.p256dh, body.keys.auth, user_agent)
 
 
 @router.post("/unsubscribe", status_code=status.HTTP_204_NO_CONTENT)
-def unsubscribe(body: PushEndpoint, db: DbDep, user: UserDep):
+def unsubscribe(body: PushEndpoint, uow: UowDep, user: UserDep):
     """The web app calls this at sign-out, so the next person on this device does not get your notifications."""
-    svc.unsubscribe(db, user.id, body.endpoint)
-    db.commit()
+    svc.unsubscribe(uow, user.id, body.endpoint)
 
 
 @router.post("/test", response_model=SentOut)
-def send_test(db: DbDep, c: ContainerDep, user: UserDep):
-    sent = svc.notify_user(db, c.notifier, user.id, PushMessage(
+def send_test(uow: UowDep, c: ContainerDep, user: UserDep):
+    sent = svc.notify_user(uow, c.notifier, user.id, PushMessage(
         title="Notifications work", body="You will get a question here for each new voice note.",
         url="/inbox", tag="test"))
-    db.commit()  # expired subscriptions were removed
     return SentOut(sent=sent)

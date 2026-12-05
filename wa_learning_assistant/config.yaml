@@ -25,11 +25,21 @@ storage:
   region: ap-south-1
   path_style: true
 
+# LLM sections (mind_map, questions, word_details): provider is gemini | claude | openai. The key comes from .env:
+# GEMINI_API_KEY, ANTHROPIC_API_KEY or OPENAI_API_KEY. Each section can use a different provider.
+#   gemini: model (e.g. gemini-2.5-flash), temperature
+#   claude: model (e.g. claude-opus-5-5), max_tokens, effort (low | medium | high), fallbacks (default | null)
+#   openai: model (e.g. gpt-5-mini), base_url
+
 mind_map:                     # remove this section to allow hand-made mind maps only
-  provider: gemini            # the key comes from GEMINI_API_KEY in .env
-  model: gemini-2.5-flash     # any Gemini model that supports JSON output; check ai.google.dev for current names
+  provider: gemini
+  model: gemini-2.5-flash
 
 questions:                    # study questions; remove this section to turn them off
-  provider: gemini            # the key comes from GEMINI_API_KEY in .env
+  provider: gemini
   model: gemini-2.5-flash
   max_per_chunk: 5            # at most this many questions from each part (100-400 words) of a note
+
+word_details:                #  highlight a word in a note to get its meaning; remove this section to turn it off
+  provider: gemini
+  model: gemini-2.5-flash

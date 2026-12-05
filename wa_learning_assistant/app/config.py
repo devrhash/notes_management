@@ -39,6 +39,8 @@ class Secrets(BaseModel):
     s3_access_key_id: str = ""
     s3_secret_access_key: str = ""
     gemini_api_key: str = ""
+    anthropic_api_key: str = ""
+    openai_api_key: str = ""
 
     @classmethod
     def from_env(cls) -> Secrets:
@@ -51,6 +53,7 @@ class Settings(BaseModel):
     notifier: ProviderConfig
     mind_map: ProviderConfig | None = None  # None: hand-made mind maps only
     questions: ProviderConfig | None = None  # None: no study questions
+    word_details: ProviderConfig | None = None  # None: no word look-up for highlighted words
     database_url: str
     app: AppConfig = AppConfig()
     secrets: Secrets = Secrets()
@@ -76,6 +79,7 @@ def load_settings(config_path: Path | None = None) -> Settings:
         notifier=raw["notifier"],
         mind_map=raw.get("mind_map"),
         questions=raw.get("questions"),
+        word_details=raw.get("word_details"),
         database_url=normalize_db_url(os.environ.get(db_env) or default_db),
         app=raw.get("app") or {},
         secrets=Secrets.from_env(),

@@ -26,11 +26,11 @@ def main(argv: list[str] | None = None) -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
     c = build_container(load_settings())
-    with c.session_factory() as db:
+    with c.unit_of_work() as uow:
         if args.job == "nightly":
-            questions.run_nightly(db, c.question_maker)
+            questions.run_nightly(uow, c.question_maker)
         else:
-            sent = questions.send_review_reminders(db, c.notifier)
+            sent = questions.send_review_reminders(uow, c.notifier)
             log.info("Review reminders sent to %s users", sent)
 
 

@@ -1,0 +1,248 @@
+/* The side panel: on the right of a large screen, over the whole width of a phone. It stops above the navigation bar. */
+.panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: calc(var(--nav-height) + env(safe-area-inset-bottom));
+  width: min(380px, 100vw);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: calc(var(--space-4) + env(safe-area-inset-top)) var(--space-4) var(--space-4);
+  overflow-y: auto;
+  background: var(--color-surface);
+  border-left: 1px solid var(--color-border);
+  box-shadow: -8px 0 24px rgb(60 50 30 / 0.1);
+  z-index: 20;
+  animation: slideIn 0.18s ease-out;
+}
+@keyframes slideIn {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel {
+    animation: none;
+  }
+}
+.panelHead {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.panelTitle {
+  flex: 1;
+  font-size: 1.375rem;
+  font-family: var(--font-reading);
+  overflow-wrap: anywhere;
+}
+.close {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.close:hover {
+  color: var(--color-text);
+}
+.panelBody {
+  display: grid;
+  gap: var(--space-3);
+  line-height: 1.6;
+}
+.panelMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+.topicChip {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  text-decoration: none;
+  text-transform: capitalize;
+}
+.summary {
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+.subhead {
+  margin-bottom: var(--space-1);
+  font-size: 0.8125rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-text-muted);
+}
+.bullets {
+  margin: 0;
+  padding-left: 1.2em;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.chip {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-muted);
+  font-size: 0.875rem;
+}
+.source {
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+/* The "Look up" button under a text selection. */
+.lookup {
+  display: grid;
+  gap: var(--space-2);
+}
+.lookupButton {
+  position: fixed;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: calc(100vw - 16px);
+  padding: 6px var(--space-3);
+  border: none;
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 600;
+  font-size: 0.875rem;
+  white-space: nowrap;
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  z-index: 15;
+}
+.lookupButton:hover {
+  background: var(--color-primary-hover);
+}
+
+/* The "Words" header of a topic and its list. */
+.sidebarWords {
+  margin: 2px 0;
+}
+.paneWords {
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+.wordsHeader,
+.wordsHeaderSmall {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  border: none;
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+.wordsHeader {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.wordsHeaderSmall {
+  padding: 6px var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: 0.9375rem;
+  color: var(--color-text-muted);
+}
+.wordsHeaderSmall:hover {
+  background: var(--color-surface-muted);
+}
+.wordsTitle {
+  flex: 1;
+}
+.chevron,
+.chevronOpen {
+  display: inline-block;
+  transition: transform 0.15s;
+  color: var(--color-text-muted);
+}
+.chevronOpen {
+  transform: rotate(90deg);
+}
+.pill {
+  min-width: 24px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  text-align: center;
+}
+.empty {
+  padding: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+.wordList {
+  list-style: none;
+  margin: var(--space-1) 0 0;
+  padding: 0;
+}
+.wordRow {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: var(--space-2);
+  align-items: center;
+  padding: 6px var(--space-2);
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+}
+.wordRow:hover {
+  background: var(--color-surface-muted);
+}
+.wordActive,
+.wordActive:hover {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+.wordTerm {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.wordTopic {
+  font-weight: 400;
+  color: var(--color-text-muted);
+  text-transform: capitalize;
+}
+.wordSummary {
+  grid-column: 1;
+  grid-row: 2;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.visits {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}

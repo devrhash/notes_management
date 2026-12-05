@@ -15,6 +15,20 @@ There is no WhatsApp dependency. The phone part is the same web app, installed t
 5. **Topics** shows the topic tree; each topic lists its notes with playback.
 6. A note page (`/notes/<id>`) has a **mind map** (Gemini makes a first version, you edit the arrows),
    **sharing** with other users, and **comments**.
+7. Select a word in your note and tap **Look up**: the AI explains the word (see "Words" below).
+
+## Words
+- Select a word or a short phrase (at most 8 words) in a note that you own and that has a topic. A **Look up**
+  button shows below the selection. `POST /api/words` asks the LLM of the `word_details` section in
+  `config.yaml` (Gemini by default) for a summary, an explanation, examples and related words. The LLM uses its
+  general knowledge, not the note: only the word and the topic path go to it.
+- The word is kept under the topic of the note (`words` table), once for each topic (case is ignored). The same
+  word again in that topic does not call the LLM again.
+- The word is then marked in every note of that topic. A click on a marked word opens its details in the
+  side panel and adds one to its **visit count** (`POST /api/words/<id>/visits`).
+- Each topic has a **Words** header: in the library tree (the words of that topic only) and on the topic page
+  (sub-topics included, `GET /api/topics/<id>/words`). Open it to see every word with its visit count (👁).
+  A click on a word opens it in the side panel, and also counts a visit.
 
 ## Writing notes
 **Record → Write a note** opens a full-screen editor (Tiptap): bold, italic, underline, strikethrough,
@@ -67,19 +81,42 @@ app/
   main.py                FastAPI app: /api, and the built frontend at / (when frontend/dist exists)
   container.py           builds the adapters once at startup
   api/                   HTTP layer: notes.py, topics.py, push.py, schemas.py, deps.py (signed-in user)
+                         The API calls the services; it does not touch the database.
   services/              logic without HTTP: notes.py (save, transcribe, file), push.py (notify devices),
-                         sharing.py (who can see a note, shares, comments)
-  interfaces.py          Transcriber, Storage, Notifier, TokenVerifier, MindMapper interfaces
+                         sharing.py (who can see a note, shares, comments), topics.py (topic tree),
+                         questions.py (study questions, reviews), users.py (sign-in row, settings),
+                         words.py (highlighted words, look-up, visits)
+                         The services call the repositories; they do not build queries.
+  repositories/          the only layer that calls the database: one repository for each table
+                         (users, topics, notes, shares, comments, chunks, questions, review logs,
+                         push subscriptions, words). unit_of_work.py holds one session and all repositories.
+  interfaces.py          Transcriber, Storage, Notifier, TokenVerifier, LLM, MindMapper, WordExplainer interfaces
   adapters/              deepgram + faster-whisper, local + S3 storage, Web Push + console notifier,
-                         Supabase token check (auth.py), Gemini mind maps (mindmappers.py)
+                         Supabase token check (auth.py), LLM providers (llms.py: Gemini, Claude, OpenAI,
+                         and LLMFactory, which picks one from config.yaml), mind maps, questions and words
   registry.py            builds adapters from config.yaml
-  models.py              database tables: users, topics, notes, note_shares, note_comments, push_subscriptions
+  models.py              database tables: users, topics, notes, note_shares, note_comments, words, push_subscriptions
   mindmap.py             the mind map arrow format: parse, check, write
-  topics.py              topic tree
 frontend/                React + TypeScript web app (see frontend/README.md)
 scripts/generate_vapid_keys.py
 tests/                   pytest, no network needed
 ```
+
+## Database transactions
+The rules are in `app/repositories/unit_of_work.py`. The tests enforce them.
+
+- **One transaction for each request.** `get_uow` (`app/api/deps.py`) commits when the route returns and rolls
+  back when the route raises. It uses `scope="function"`, so the commit runs before the reply is sent.
+  Routes and services never call `commit()`. `tests/test_transactions.py` fails if one does.
+- **Background jobs** use `with c.unit_of_work() as uow:`. The block commits at its end and rolls back on an error.
+- **No transaction during a slow call** (an LLM, a push service, storage, transcription). Copy the values that
+  the call needs, call `uow.end_transaction()` (it saves the work so far and gives the connection back to the
+  pool), then make the call. `push.notify_user` does this by itself. Each fake slow service in
+  `tests/conftest.py` fails the test if a connection is held during its call.
+- **Counters change in the database** (`SET visit_count = visit_count + 1`), so two requests at the same time
+  do not lose a change. A row that must be made only once has a unique constraint, and the code handles
+  `IntegrityError`.
+- `uow.rollback()` is only for the recovery after an error, for example a unique constraint that failed.
 
 ## API
 All routes except `/api/health` need `Authorization: Bearer <Supabase access token>`.
@@ -105,7 +142,8 @@ Interactive docs: `http://localhost:8000/docs`.
 python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt   # servers: requirements.txt
 cp .env.example .env
 .venv/bin/python scripts/generate_vapid_keys.py     # paste the two lines into .env
-# also set SUPABASE_URL, VAPID_SUBJECT, DEEPGRAM_API_KEY (and GEMINI_API_KEY) in .env
+# also set SUPABASE_URL, VAPID_SUBJECT, DEEPGRAM_API_KEY (and the key of your LLM provider: GEMINI_API_KEY,
+# ANTHROPIC_API_KEY or OPENAI_API_KEY) in .env
 cp frontend/.env.example frontend/.env.local      # set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY
 .venv/bin/pytest
 

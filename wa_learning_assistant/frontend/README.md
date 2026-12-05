@@ -23,18 +23,24 @@ src/
   app/                     App, providers, router, signed-in layout, 404 page
   components/
     ui/                    Button, Card, Alert, Badge, EmptyState, PageHeader, Spinner
-    layout/                AppLayout, BottomNav
+    layout/                AppLayout, BottomNav, ReadingControls (theme and note text size)
   features/                one folder per feature; other code imports only from its index.ts
     auth/                  token sign-in, RequireAuth, useAuth
     capture/               record (useRecorder + MediaRecorder), upload files, type a note
     inbox/                 notes that wait for a topic, and the answer page
-    notes/                 API, query hooks, NoteCard, NoteAudio, types
-    topics/                API, hooks, TopicTree, TopicPicker, TopicInput, pages
+    notes/                 API, query hooks, NoteCard, NoteAudio, AudioList, types
+    topics/                API, hooks, TopicPicker, TopicInput
+    library/               /topics: the topic tree and its notes on the left, the open topic or note on the
+                           right, with the audio list and reading controls in the upper toolbar
+    note-detail/           NoteDetail (one note with mind map, questions, shares, comments) and its page
     notifications/         push subscription, service worker messages, settings UI
     settings/              settings page
-  lib/                     HTTP client, token store, query client, formatting, audio and base64 helpers
+  lib/                     HTTP client, token store, query client, formatting, audio and base64 helpers,
+                           reading preferences, note titles and reading time, motivational texts
+  hooks/useBreakReminder   the 20-20-20 eye break reminder in the library
   config/env.ts            VITE_API_BASE_URL (empty = same origin)
-  styles/global.css        design tokens (light and dark) and base styles
+  styles/global.css        design tokens (themes: paper, sepia, night) and base styles
+  styles/prose.css         note text: book font, about 68 characters a line, line height 1.75
   test/setup.ts
 ```
 

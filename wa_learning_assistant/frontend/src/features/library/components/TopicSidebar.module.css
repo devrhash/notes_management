@@ -1,0 +1,113 @@
+.sidebar {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+}
+.head {
+  display: grid;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+}
+.heading {
+  font-size: 1rem;
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+.search {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-muted);
+  border-color: transparent;
+}
+.hint {
+  color: var(--color-text-muted);
+  font-size: 0.875rem;
+}
+.list,
+.notes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.chevron {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.chevron:hover {
+  background: var(--color-surface-muted);
+}
+.chevron span {
+  display: inline-block;
+  transition: transform 0.15s;
+}
+.chevronOpen {
+  transform: rotate(90deg);
+}
+.topic,
+.note {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 6px var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  text-decoration: none;
+  transition: background-color 0.15s;
+}
+.topic:hover,
+.note:hover {
+  background: var(--color-surface-muted);
+}
+.topicTitle {
+  flex: 1;
+  font-weight: 600;
+  text-transform: capitalize;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.count {
+  flex: none;
+  min-width: 24px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  text-align: center;
+}
+.children {
+  margin-left: 12px;
+  padding-left: var(--space-2);
+  border-left: 1px solid var(--color-border);
+}
+.note {
+  font-size: 0.9375rem;
+  color: var(--color-text-muted);
+}
+.noteTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.active,
+.active:hover {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+.active .count {
+  background: var(--color-surface);
+}

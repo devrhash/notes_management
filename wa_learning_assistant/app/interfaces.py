@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Protocol
+from typing import Any, Protocol
 
 
 class TranscriptionError(Exception):
@@ -102,3 +102,43 @@ class GeneratedQuestion:
 class QuestionMaker(Protocol):
     def generate(self, text: str) -> list[GeneratedQuestion]:
         """Read one part of a note and return study questions. Raise QuestionError on failure."""
+
+
+class LLMError(Exception):
+    """The model call failed or the reply is not JSON of the requested form."""
+
+
+class LLMUnavailable(LLMError):
+    """The API key of the selected provider is not set on the server."""
+
+
+class LLM(Protocol):
+    """One large language model provider (Gemini, Claude, OpenAI). Picked by LLMFactory from config.yaml."""
+
+    def generate_json(self, instructions: str, text: str, schema: dict[str, Any]) -> dict[str, Any]:
+        """Send the instructions and the text; return the reply as a JSON object that matches the schema
+        (standard JSON Schema). Raise LLMUnavailable without a key, LLMError on any other failure."""
+
+
+class WordLookupError(Exception):
+    pass
+
+
+class WordLookupUnavailable(WordLookupError):
+    """No provider or no API key is set up on the server."""
+
+
+@dataclass(frozen=True)
+class WordDetails:
+    """What the AI says about a highlighted word. It comes from general knowledge, not from the notes."""
+
+    summary: str  # one sentence: what the word means
+    explanation: str  # a few sentences with the most useful facts
+    examples: tuple[str, ...] = ()
+    related: tuple[str, ...] = ()  # related words or ideas
+
+
+class WordExplainer(Protocol):
+    def explain(self, term: str, topic: str) -> WordDetails:
+        """Explain a word or a short phrase. topic (e.g. "physics/optics") helps to pick the correct meaning.
+        Raise WordLookupError on failure."""

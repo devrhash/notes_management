@@ -6,9 +6,10 @@ import httpx
 import pytest
 
 from app import questions as rules
-from app.adapters.questionmakers import GeminiQuestionMaker
+from app.adapters.llms import GeminiLLM
+from app.adapters.questionmakers import LLMQuestionMaker
 from app.interfaces import GeneratedQuestion, QuestionError, QuestionsUnavailable
-from app.models import Note, Question, User, make_session_factory
+from app.models import Note, User, make_session_factory
 from app.services import questions as svc
 from scripts import jobs
 from tests.conftest import BOB, subscribe
@@ -81,16 +82,18 @@ def test_gemini_question_maker_asks_for_json_and_reads_questions():
                                 "evidence": "Lens power is 1/f"}]}
         return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": json.dumps(reply)}]}}]})
 
-    maker = GeminiQuestionMaker("k", max_per_chunk=3, client=httpx.Client(transport=httpx.MockTransport(handler)))
+    maker = LLMQuestionMaker(GeminiLLM("k", client=httpx.Client(transport=httpx.MockTransport(handler))), max_per_chunk=3)
     assert maker.generate("note part") == [GeneratedQuestion("cloze", "Lens power is ___", "1/f", "Lens power is 1/f")]
     assert "3 questions or fewer" in seen["body"]["systemInstruction"]["parts"][0]["text"]
     assert seen["body"]["generationConfig"]["responseSchema"]["required"] == ["questions"]
+    assert seen["body"]["generationConfig"]["temperature"] == 0.2
 
 
 def test_gemini_question_maker_errors():
     with pytest.raises(QuestionsUnavailable):
-        GeminiQuestionMaker("").generate("x")
-    bad = GeminiQuestionMaker("k", client=httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(500))))
+        LLMQuestionMaker(GeminiLLM("")).generate("x")
+    bad = LLMQuestionMaker(GeminiLLM("k", client=httpx.Client(transport=httpx.MockTransport(
+        lambda r: httpx.Response(500)))))
     with pytest.raises(QuestionError):
         bad.generate("x")
 
@@ -155,19 +158,19 @@ def test_make_questions_errors(client, container, question_maker):
 def test_nightly_does_changed_filed_notes_and_retries_failures(client, container, question_maker):
     filed = make_note(client)
     make_note(client, topic="")  # still in the Inbox: waits
-    with container.session_factory() as db:
-        assert svc.run_nightly(db, container.question_maker).added == 4
-        assert svc.notes_to_process(db) == []  # nothing changed: nothing to do
-        assert svc.run_nightly(db, container.question_maker).added == 0
+    with container.unit_of_work() as uow:
+        assert svc.run_nightly(uow, container.question_maker).added == 4
+        assert svc.notes_to_process(uow) == []  # nothing changed: nothing to do
+        assert svc.run_nightly(uow, container.question_maker).added == 0
 
     client.patch(f"/api/notes/{filed}", json={"text": TEXT + " Glasses use lenses to help the eyes."})
     question_maker.fail = True
-    with container.session_factory() as db:
-        assert svc.run_nightly(db, container.question_maker).added == 0
-        assert [n.id for n in svc.notes_to_process(db)] == [filed]  # still waiting: tried again next night
+    with container.unit_of_work() as uow:
+        assert svc.run_nightly(uow, container.question_maker).added == 0
+        assert [n.id for n in svc.notes_to_process(uow)] == [filed]  # still waiting: tried again next night
     question_maker.fail = False
-    with container.session_factory() as db:
-        assert svc.run_nightly(db, container.question_maker).added == 5
+    with container.unit_of_work() as uow:
+        assert svc.run_nightly(uow, container.question_maker).added == 5
 
 
 def test_deleting_a_note_deletes_its_questions(client, container):
@@ -175,8 +178,8 @@ def test_deleting_a_note_deletes_its_questions(client, container):
     client.post(f"/api/notes/{note_id}/questions/generate")
     client.post(f"/api/reviews/{client.get('/api/reviews/due').json()[0]['id']}", json={"rating": 3})
     assert client.delete(f"/api/notes/{note_id}").status_code == 204
-    with container.session_factory() as db:
-        assert db.query(Question).count() == 0
+    with container.unit_of_work() as uow:
+        assert uow.questions.count() == 0
 
 
 # ---- Reviews ----------------------------------------------------------------------------------------------
@@ -228,19 +231,19 @@ def test_reminder_comes_once_a_day_at_the_users_morning(client, container, notif
     notifier.sent.clear()
     day = datetime(2026, 12, 5, tzinfo=UTC)
 
-    with container.session_factory() as db:
-        assert svc.send_review_reminders(db, container.notifier, day + timedelta(hours=1)) == 0  # 06:30 there
-        assert svc.send_review_reminders(db, container.notifier, day + timedelta(hours=3)) == 1  # 08:30 there
+    with container.unit_of_work() as uow:
+        assert svc.send_review_reminders(uow, container.notifier, day + timedelta(hours=1)) == 0  # 06:30 there
+        assert svc.send_review_reminders(uow, container.notifier, day + timedelta(hours=3)) == 1  # 08:30 there
         assert notifier.last.url == "/review" and notifier.last.body == "You have 4 questions to review today."
-        assert svc.send_review_reminders(db, container.notifier, day + timedelta(hours=5)) == 0  # once a day
-        assert db.get(User, "u-alice").last_review_push_on == date(2026, 12, 5)
-        assert svc.send_review_reminders(db, container.notifier, day + timedelta(hours=27)) == 1  # next morning
+        assert svc.send_review_reminders(uow, container.notifier, day + timedelta(hours=5)) == 0  # once a day
+        assert uow.users.get("u-alice").last_review_push_on == date(2026, 12, 5)
+        assert svc.send_review_reminders(uow, container.notifier, day + timedelta(hours=27)) == 1  # next morning
 
 
 def test_no_reminder_without_due_questions(client, container, notifier):
     subscribe(client, "https://push.example/alice")
-    with container.session_factory() as db:
-        assert svc.send_review_reminders(db, container.notifier, datetime(2026, 12, 5, 9, tzinfo=UTC)) == 0
+    with container.unit_of_work() as uow:
+        assert svc.send_review_reminders(uow, container.notifier, datetime(2026, 12, 5, 9, tzinfo=UTC)) == 0
     assert notifier.sent == []
 
 

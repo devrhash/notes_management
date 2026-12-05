@@ -16,6 +16,8 @@ from app.interfaces import (
     QuestionError,
     SubscriptionGone,
     TranscriptionError,
+    WordDetails,
+    WordLookupError,
 )
 from app.main import create_app
 from app.models import make_session_factory
@@ -43,12 +45,26 @@ class FakeVerifier:
             raise InvalidToken("unknown test token") from None
 
 
-class FakeNotifier:
+class SlowCall:
+    """A fake of a slow service (LLM, push, transcription). Each call checks that no database connection is out of
+    the pool: a transaction must end before a slow call (see app/repositories/unit_of_work.py).
+    The container fixture sets engine."""
+
+    engine = None
+
+    def check_no_connection_held(self):
+        if self.engine is not None:
+            held = self.engine.pool.checkedout()
+            assert held == 0, f"{held} database connection(s) held during a slow call: call uow.end_transaction()"
+
+
+class FakeNotifier(SlowCall):
     def __init__(self):
         self.sent: list[tuple[PushTarget, PushMessage]] = []
         self.gone: set[str] = set()
 
     def send(self, target, message):
+        self.check_no_connection_held()
         if target.endpoint in self.gone:
             raise SubscriptionGone(target.endpoint)
         self.sent.append((target, message))
@@ -61,30 +77,32 @@ class FakeNotifier:
         return [t.endpoint for t, _ in self.sent]
 
 
-class FakeTranscriber:
+class FakeTranscriber(SlowCall):
     def __init__(self, text="lens power is one over focal length", fail=False):
         self.text, self.fail = text, fail
 
     def transcribe(self, audio, mime_type):
+        self.check_no_connection_held()
         if self.fail:
             raise TranscriptionError("boom")
         return self.text
 
 
-class FakeMindMapper:
+class FakeMindMapper(SlowCall):
     def __init__(self, edges=None, fail=False):
         self.edges = edges if edges is not None else [("A", "B"), ("B", "C"), ("C", "A"), ("C", "D")]
         self.fail = fail
         self.seen: list[str] = []
 
     def generate(self, text):
+        self.check_no_connection_held()
         self.seen.append(text)
         if self.fail:
             raise MindMapError("quota")
         return self.edges
 
 
-class FakeQuestionMaker:
+class FakeQuestionMaker(SlowCall):
     """Makes one good question for each sentence of the part (its evidence is that sentence),
     plus one invented question that the evidence check must remove."""
 
@@ -93,12 +111,34 @@ class FakeQuestionMaker:
         self.calls: list[str] = []
 
     def generate(self, text):
+        self.check_no_connection_held()
         self.calls.append(text)
         if self.fail:
             raise QuestionError("quota")
         sentences = [s.strip() for s in text.replace("\n", " ").split(".") if len(s.split()) >= 3]
         made = [GeneratedQuestion("qa", f"What about: {s[:40]}?", s.split()[-1], s) for s in sentences]
         return [*made, GeneratedQuestion("qa", "Invented?", "x", "this sentence is not in the note at all")]
+
+
+class FakeWordExplainer(SlowCall):
+    """Gives fixed details and keeps each (term, topic) it was asked about."""
+
+    def __init__(self, fail=False):
+        self.fail = fail
+        self.calls: list[tuple[str, str]] = []
+
+    def explain(self, term, topic):
+        self.check_no_connection_held()
+        self.calls.append((term, topic))
+        if self.fail:
+            raise WordLookupError("quota")
+        return WordDetails(summary=f"{term} means something.", explanation="More facts.", examples=("an example",),
+                           related=("other idea",))
+
+
+@pytest.fixture
+def word_explainer():
+    return FakeWordExplainer()
 
 
 @pytest.fixture
@@ -122,9 +162,12 @@ def mind_mapper():
 
 
 @pytest.fixture
-def container(tmp_path, notifier, transcriber, mind_mapper, question_maker):
+def container(tmp_path, notifier, transcriber, mind_mapper, question_maker, word_explainer):
+    session_factory = make_session_factory(f"sqlite:///{tmp_path / 'test.db'}")
+    for fake in (notifier, transcriber, mind_mapper, question_maker, word_explainer):
+        fake.engine = session_factory.kw["bind"]
     return Container(
-        session_factory=make_session_factory(f"sqlite:///{tmp_path / 'test.db'}"),
+        session_factory=session_factory,
         storage=LocalStorage(tmp_path / "media"),
         transcriber=transcriber,
         notifier=notifier,
@@ -133,6 +176,7 @@ def container(tmp_path, notifier, transcriber, mind_mapper, question_maker):
         question_maker=question_maker,
         cfg=AppConfig(recent_topics=3, max_upload_mb=1),
         vapid_public_key="BPublicKey",
+        word_explainer=word_explainer,
     )
 
 

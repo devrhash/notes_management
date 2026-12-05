@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Card } from '@/components/ui'
 import { formatWhen } from '@/lib/format'
+import type { Highlight } from '../lib/rehypeHighlight'
 import type { Note } from '../types'
 import { NoteAudio } from './NoteAudio'
 import styles from './NoteCard.module.css'
@@ -14,9 +15,12 @@ interface NoteCardProps {
   to?: string
   showAudio?: boolean
   actions?: ReactNode
+  /** Words to mark in the text. Only for a card that is not a link. */
+  highlights?: Highlight[]
+  onHighlightClick?: (id: number) => void
 }
 
-export function NoteCard({ note, to, showAudio = true, actions }: NoteCardProps) {
+export function NoteCard({ note, to, showAudio = true, actions, highlights, onHighlightClick }: NoteCardProps) {
   const meta = (
     <div className={styles.meta}>
       <NoteStatusBadge note={note} />
@@ -36,7 +40,12 @@ export function NoteCard({ note, to, showAudio = true, actions }: NoteCardProps)
   )
   const text = note.text ? (
     // In a list (a linked card), long notes are cut; the note page shows all of the text.
-    <NoteText markdown={note.text} className={to ? styles.clamped : undefined} />
+    <NoteText
+      markdown={note.text}
+      className={to ? styles.clamped : undefined}
+      highlights={to ? undefined : highlights}
+      onHighlightClick={to ? undefined : onHighlightClick}
+    />
   ) : (
     <p className={styles.empty}>{note.status === 'processing' ? 'Transcript on its way…' : 'No text'}</p>
   )

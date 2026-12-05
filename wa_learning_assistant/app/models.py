@@ -1,5 +1,5 @@
 """Database tables: users, their topics and notes, shares and comments, study questions and reviews,
-and the devices that get push notifications."""
+highlighted words, and the devices that get push notifications."""
 from __future__ import annotations
 
 from datetime import UTC, date, datetime
@@ -187,6 +187,26 @@ class ReviewLog(Base):
     rating: Mapped[int] = mapped_column(Integer)  # 1 Again, 2 Hard, 3 Good, 4 Easy
     duration_ms: Mapped[int | None] = mapped_column(Integer)
     reviewed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Word(Base):
+    """A word or a short phrase that the user highlighted in a note, kept under the topic of that note.
+    The details come from the AI (general knowledge, not the note). visit_count: how many times the user opened it."""
+
+    __tablename__ = "words"
+    __table_args__ = (UniqueConstraint("user_id", "topic_id", "key"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    topic_id: Mapped[int] = mapped_column(ForeignKey("topics.id", ondelete="CASCADE"), index=True)
+    term: Mapped[str] = mapped_column(String(80))  # as the user highlighted it
+    key: Mapped[str] = mapped_column(String(80))  # the term in lower case: one word for each topic
+    details: Mapped[str] = mapped_column(Text, default="{}")  # WordDetails as JSON
+    visit_count: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    last_visited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    topic: Mapped[Topic] = relationship()
 
 
 class PushSubscription(Base):
