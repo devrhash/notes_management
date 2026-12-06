@@ -19,9 +19,13 @@
   background: var(--color-surface-muted);
   border-color: transparent;
 }
-.hint {
+.sectionHeading {
+  padding: 0 var(--space-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
   color: var(--color-text-muted);
-  font-size: 0.875rem;
 }
 .list,
 .notes {

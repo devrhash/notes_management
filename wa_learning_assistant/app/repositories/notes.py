@@ -6,6 +6,11 @@ from app.models import Note, NoteChunk, NoteComment, NoteShare, NoteStatus
 from app.repositories.base import SqlRepository
 
 
+def escape_like(term: str) -> str:
+    """% and _ are wildcards in LIKE. Escape them, so a search for "50%" finds only "50%"."""
+    return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 class NoteRepository(SqlRepository[Note]):
     model = Note
 
@@ -16,6 +21,16 @@ class NoteRepository(SqlRepository[Note]):
         if pending:
             q = q.where(Note.topic_id.is_(None))
         elif topic_ids is not None:
+            q = q.where(Note.topic_id.in_(topic_ids))
+        return list(self.session.scalars(q.order_by(Note.created_at.desc(), Note.id.desc()).limit(limit)))
+
+    def containing_all(self, user_id: str, terms: list[str], topic_ids: list[int] | None = None,
+                       limit: int = 200) -> list[Note]:
+        """The user's notes whose text holds every term (case is ignored, part of a word matches), newest first."""
+        q = select(Note).where(Note.user_id == user_id)
+        for term in terms:
+            q = q.where(Note.text.ilike(f"%{escape_like(term)}%", escape="\\"))
+        if topic_ids is not None:
             q = q.where(Note.topic_id.in_(topic_ids))
         return list(self.session.scalars(q.order_by(Note.created_at.desc(), Note.id.desc()).limit(limit)))
 

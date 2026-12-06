@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.api import notes, push, reviews, shared, topics, words
+from app.api import notes, push, reviews, search, shared, topics, words
 from app.api.deps import UowDep, UserDep, current_user
 from app.api.schemas import MeOut, MeUpdate
 from app.services import users
@@ -44,5 +44,6 @@ _private.include_router(shared.router)
 _private.include_router(reviews.router)
 _private.include_router(topics.router)
 _private.include_router(words.router)
+_private.include_router(search.router)
 _private.include_router(push.router)
 api_router.include_router(_private)

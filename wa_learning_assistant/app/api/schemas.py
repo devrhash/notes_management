@@ -8,6 +8,7 @@ from pydantic import AfterValidator, BaseModel, Field
 
 from app import mindmap
 from app.models import Note, NoteComment, NoteShare, Question, Topic, User, Word
+from app.services.search import SearchHit
 from app.services.words import details_of
 from app.textformat import MAX_NOTE_MARKDOWN
 
@@ -173,6 +174,27 @@ class TopicOut(BaseModel):
 
 class TopicCreate(BaseModel):
     path: str = Field(min_length=1, max_length=400)
+
+
+class SearchHitOut(BaseModel):
+    """One note that matches a search. highlights: the (start, end) of each match in the snippet."""
+
+    note_id: int
+    title: str
+    snippet: str
+    highlights: list[tuple[int, int]]
+    matches: int
+    topic_id: int | None
+    topic_path: str | None
+    has_audio: bool
+    created_at: UtcDatetime
+
+    @classmethod
+    def of(cls, h: SearchHit) -> SearchHitOut:
+        n = h.note
+        return cls(note_id=n.id, title=h.title, snippet=h.snippet, highlights=h.highlights, matches=h.matches,
+                   topic_id=n.topic_id, topic_path=n.topic.path if n.topic else None,
+                   has_audio=n.audio_key is not None, created_at=n.created_at)
 
 
 class WordIn(BaseModel):

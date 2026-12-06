@@ -40,6 +40,14 @@ vi.mock('@/lib/http', () => ({
       if (path === '/topics/1/words?subtopics=false') return words.filter((w) => w.topic_id === 1)
       if (path === '/topics/2/words?subtopics=false') return words.filter((w) => w.topic_id === 2)
       if (path === '/topics/1/words') return words
+      if (path.startsWith('/search?')) {
+        const q = new URLSearchParams(path.slice('/search?'.length)).get('q')
+        if (q !== 'lens') return []
+        return [{
+          note_id: 11, title: 'Lens power', snippet: 'Lens power is one over focal length.', highlights: [[0, 4]],
+          matches: 1, topic_id: 2, topic_path: 'physics/optics', has_audio: true, created_at: '2026-12-01T10:00:00Z',
+        }]
+      }
       throw new Error(`unexpected ${path}`)
     }),
     post: vi.fn(async (path: string) => {
@@ -150,7 +158,29 @@ describe('Library', () => {
 
   it('finds a topic by name', async () => {
     renderAt('/topics')
-    await userEvent.type(await screen.findByRole('searchbox', { name: 'Find a topic' }), 'opt')
-    expect(screen.getByRole('link', { name: /physics\/optics/ })).toHaveAttribute('href', '/topics/2')
+    await userEvent.type(await screen.findByRole('searchbox', { name: 'Search topics and notes' }), 'opt')
+    const found = screen.getByRole('region', { name: 'Topics found' })
+    expect(within(found).getByRole('link', { name: /physics\/optics/ })).toHaveAttribute('href', '/topics/2')
+    expect(await screen.findByText(/No note has all these words/)).toBeInTheDocument()
+  })
+
+  it('finds notes by the words in their text, and "/" goes to the search box', async () => {
+    renderAt('/topics')
+    const box = await screen.findByRole('searchbox', { name: 'Search topics and notes' })
+    await userEvent.keyboard('/')
+    expect(box).toHaveFocus()
+
+    await userEvent.type(box, 'l')
+    expect(screen.getByText(/Type at least 2 letters/)).toBeInTheDocument()
+    await userEvent.type(box, 'ens')
+    const notes = await screen.findByRole('region', { name: 'Notes found' })
+    const hit = await within(notes).findByRole('link', { name: /Lens power/ })
+    expect(hit).toHaveAttribute('href', '/topics/2/notes/11')
+    expect(within(hit).getByText('Lens', { selector: 'mark' })).toBeInTheDocument()
+    expect(within(hit).getByText(/physics › optics/)).toBeInTheDocument()
+
+    await userEvent.keyboard('{Escape}')
+    expect(box).toHaveValue('')
+    expect(screen.queryByRole('region', { name: 'Notes found' })).not.toBeInTheDocument()
   })
 })

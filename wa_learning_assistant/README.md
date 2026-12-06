@@ -17,6 +17,18 @@ There is no WhatsApp dependency. The phone part is the same web app, installed t
    **sharing** with other users, and **comments**.
 7. Select a word in your note and tap **Look up**: the AI explains the word (see "Words" below).
 
+## Search
+- The search box of the library (press **/** to go to it) finds topics by name and notes by the words in their
+  text. `GET /api/search?q=` (`app/services/search.py`) gives your own notes, the inbox too; `topic_id=` keeps
+  only that topic and the topics below it.
+- Every word must be in the note. Case is ignored, and part of a word matches (`lens` finds `lenses`).
+  `"focal length"` in quotes must stand together, also across a line break or Markdown marks.
+- More matches come first, and a match in the title counts more; then the newest note. Each result shows the
+  text around the first match, with the matches marked.
+- The database finds the notes with `LIKE`, so the same code works on SQLite and Postgres and needs no new
+  index or migration. Only the 200 newest notes that match go to the ranking. If you have many thousands of notes,
+  move to Postgres full-text search (a `tsvector` column with a GIN index) when Alembic is in place.
+
 ## Words
 - Select a word or a short phrase (at most 8 words) in a note that you own and that has a topic. A **Look up**
   button shows below the selection. `POST /api/words` asks the LLM of the `word_details` section in
@@ -85,7 +97,7 @@ app/
   services/              logic without HTTP: notes.py (save, transcribe, file), push.py (notify devices),
                          sharing.py (who can see a note, shares, comments), topics.py (topic tree),
                          questions.py (study questions, reviews), users.py (sign-in row, settings),
-                         words.py (highlighted words, look-up, visits)
+                         words.py (highlighted words, look-up, visits), search.py (search in note text)
                          The services call the repositories; they do not build queries.
   repositories/          the only layer that calls the database: one repository for each table
                          (users, topics, notes, shares, comments, chunks, questions, review logs,
