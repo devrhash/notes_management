@@ -12,13 +12,15 @@ router = APIRouter(prefix="/topics", tags=["topics"])
 
 @router.get("", response_model=list[TopicOut])
 def list_topics(uow: UowDep, user: UserDep):
-    return [TopicOut.of(t, topics.note_count(uow, t))
+    counts = topics.note_counts(uow, user.id)
+    return [TopicOut.of(t, counts.get(t.id, 0))
             for t in sorted(topics.all_topics(uow, user.id), key=lambda t: t.path)]
 
 
 @router.get("/recent", response_model=list[TopicOut])
 def recent_topics(uow: UowDep, c: ContainerDep, user: UserDep):
-    return [TopicOut.of(t, topics.note_count(uow, t)) for t in topics.recent(uow, user.id, c.cfg.recent_topics)]
+    counts = topics.note_counts(uow, user.id)
+    return [TopicOut.of(t, counts.get(t.id, 0)) for t in topics.recent(uow, user.id, c.cfg.recent_topics)]
 
 
 @router.post("", response_model=TopicOut, status_code=status.HTTP_201_CREATED)

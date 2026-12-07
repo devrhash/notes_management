@@ -1,10 +1,14 @@
 import { useEffect } from 'react'
 import { Outlet, useMatch } from 'react-router'
 import { AppLayout } from '@/components/layout'
-import { useNotes } from '@/features/notes'
+// Import the small files directly, not the feature index. An index also exports the large page parts
+// (for example NoteCard with the Markdown renderer), and they then stay in the main bundle.
+import { useNotes } from '@/features/notes/hooks'
 import { syncSubscription, useServiceWorkerMessages } from '@/features/notifications'
-import { reviewApi, useReviewStats } from '@/features/review'
-import { WordPanel, WordPanelProvider } from '@/features/words'
+import { reviewApi } from '@/features/review/api'
+import { useReviewStats } from '@/features/review/hooks'
+import { WordPanel } from '@/features/words/components/WordPanel'
+import { WordPanelProvider } from '@/features/words/components/WordPanelProvider'
 
 /** The signed-in shell: the navigation bar, the inbox count, and the link to the service worker. */
 export function RootLayout() {

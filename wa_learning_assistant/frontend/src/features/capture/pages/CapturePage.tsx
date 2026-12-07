@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Alert, Card, ErrorAlert, PageHeader, buttonClassName } from '@/components/ui'
-import { type NewNote, type Note, useCreateNote } from '@/features/notes'
+// Not the notes index: it also exports NoteCard and the Markdown renderer, which this start page does not need.
+import { useCreateNote } from '@/features/notes/hooks'
+import type { NewNote, Note } from '@/features/notes/types'
 import { TopicInput } from '@/features/topics'
 import { AudioFileUpload } from '../components/AudioFileUpload'
 import styles from '../components/Capture.module.css'

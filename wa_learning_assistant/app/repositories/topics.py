@@ -27,3 +27,9 @@ class TopicRepository(SqlRepository[Topic]):
 
     def note_count(self, topic_ids: list[int]) -> int:
         return self.session.scalar(select(func.count()).where(Note.topic_id.in_(topic_ids))) or 0
+
+    def direct_note_counts(self, user_id: str) -> dict[int, int]:
+        """The number of notes filed directly in each topic of the user, in one query. Topics without notes are missing."""
+        q = (select(Note.topic_id, func.count()).where(Note.user_id == user_id, Note.topic_id.is_not(None))
+             .group_by(Note.topic_id))
+        return {topic_id: count for topic_id, count in self.session.execute(q)}

@@ -9,6 +9,7 @@ from sqlalchemy import (
     Date,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
@@ -79,10 +80,13 @@ class NoteStatus:
 
 class Note(Base):
     __tablename__ = "notes"
+    # Every note list of a user sorts by created_at (newest first).
+    __table_args__ = (Index("ix_notes_user_id_created_at", "user_id", "created_at"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    topic_id: Mapped[int | None] = mapped_column(ForeignKey("topics.id"))  # None while waiting for a topic
+    # None while waiting for a topic
+    topic_id: Mapped[int | None] = mapped_column(ForeignKey("topics.id"), index=True)
     text: Mapped[str] = mapped_column(Text, default="")
     audio_key: Mapped[str | None] = mapped_column(String(255))
     audio_mime: Mapped[str | None] = mapped_column(String(64))
@@ -250,6 +254,20 @@ def _add_missing_columns(engine) -> None:
                 conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
 
 
+# Indexes added after the first release. create_all makes indexes only with a new table, so they are added here.
+# "IF NOT EXISTS" works on SQLite and Postgres, so a new database (where create_all made them) is not changed.
+_ADDED_INDEXES = [
+    ("ix_notes_topic_id", "notes", "topic_id"),
+    ("ix_notes_user_id_created_at", "notes", "user_id, created_at"),
+]
+
+
+def _add_missing_indexes(engine) -> None:
+    with engine.begin() as conn:
+        for name, table, columns in _ADDED_INDEXES:
+            conn.execute(text(f"CREATE INDEX IF NOT EXISTS {name} ON {table} ({columns})"))
+
+
 def make_session_factory(database_url: str):
     if database_url.startswith("sqlite:///"):
         from pathlib import Path
@@ -261,4 +279,5 @@ def make_session_factory(database_url: str):
     _check_schema(engine)
     _add_missing_columns(engine)
     Base.metadata.create_all(engine)  # phase 1; switch to Alembic migrations in phase 2
+    _add_missing_indexes(engine)
     return sessionmaker(engine, expire_on_commit=False)

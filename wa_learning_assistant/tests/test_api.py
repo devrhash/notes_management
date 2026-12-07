@@ -49,6 +49,38 @@ def test_same_topic_name_for_two_users_is_two_topics(client):
     assert {t["note_count"] for t in client.get("/api/topics", headers=BOB).json()} == {1}
 
 
+def test_topic_counts_include_every_level_below_and_need_a_fixed_number_of_queries(client, container):
+    from sqlalchemy import event
+
+    for text, topic in [("a", "physics"), ("b", "physics/optics"), ("c", "physics/optics/lenses"),
+                        ("d", "physics/optics/lenses"), ("e", "history/rome")]:
+        upload(client, text=text, topic=topic)
+    client.post("/api/notes", data={"text": "bob", "topic": "physics/optics"}, headers=BOB)
+
+    def selects_for(path: str) -> tuple[int, list]:
+        statements: list[str] = []
+        listener = lambda _conn, _cursor, sql, *_args: statements.append(sql)  # noqa: E731
+        engine = container.session_factory.kw["bind"]
+        event.listen(engine, "before_cursor_execute", listener)
+        try:
+            body = client.get(path).json()
+        finally:
+            event.remove(engine, "before_cursor_execute", listener)
+        return sum(sql.lstrip().upper().startswith("SELECT") for sql in statements), body
+
+    few, body = selects_for("/api/topics")
+    assert {t["path"]: t["note_count"] for t in body} == {
+        "history": 1, "history/rome": 1, "physics": 4, "physics/optics": 3, "physics/optics/lenses": 2}
+    _, recent = selects_for("/api/topics/recent")
+    assert {t["path"]: t["note_count"] for t in recent}["physics/optics/lenses"] == 2
+
+    # More topics do not add queries (no query for each topic).
+    for i in range(10):
+        upload(client, text=f"x{i}", topic=f"maths/part{i}/sub")
+    many, body = selects_for("/api/topics")
+    assert len(body) == 26 and many == few
+
+
 def test_device_moves_to_the_user_who_signed_in_last(client, notifier):
     subscribe(client, "https://push.example/shared-tablet")
     subscribe(client, "https://push.example/shared-tablet", headers=BOB)
