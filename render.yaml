@@ -11,7 +11,7 @@
 #                    Not the direct connection (IPv6 only) and not the transaction pooler (port 6543): psycopg
 #                    uses prepared statements, and the transaction pooler does not support them.
 #   SUPABASE_URL     Supabase → Project Settings → API → Project URL
-#   SUPABASE_JWT_SECRET  only for a project with the legacy JWT secret; else leave it empty
+#   SUPABASE_JWT_SECRET  not listed: add it by hand only for a project that still uses the legacy JWT secret
 #   VITE_SUPABASE_URL    the same value as SUPABASE_URL (it goes into the built frontend, at build time)
 #   VITE_SUPABASE_PUBLISHABLE_KEY  Supabase → Project Settings → API Keys → Publishable key (never the secret key)
 #   VAPID_*          the same keys as now; new keys make every push subscription invalid
@@ -33,11 +33,11 @@ services:
     healthCheckPath: /api/health
     autoDeployTrigger: commit
     envVars:
+      - key: PORT                     # Render sends the traffic to this port (uvicorn listens on 8000)
+        value: "8000"
       - key: DATABASE_URL
         sync: false
       - key: SUPABASE_URL
-        sync: false
-      - key: SUPABASE_JWT_SECRET
         sync: false
       - key: VITE_SUPABASE_URL
         sync: false
@@ -81,11 +81,6 @@ services:
           type: web
           name: learning-assistant
           envVarKey: SUPABASE_URL
-      - key: SUPABASE_JWT_SECRET
-        fromService:
-          type: web
-          name: learning-assistant
-          envVarKey: SUPABASE_JWT_SECRET
       - key: VITE_SUPABASE_URL
         fromService:
           type: web
@@ -158,11 +153,6 @@ services:
           type: web
           name: learning-assistant
           envVarKey: SUPABASE_URL
-      - key: SUPABASE_JWT_SECRET
-        fromService:
-          type: web
-          name: learning-assistant
-          envVarKey: SUPABASE_JWT_SECRET
       - key: VITE_SUPABASE_URL
         fromService:
           type: web
