@@ -21,4 +21,6 @@ tests
 .gitignore
 Dockerfile
 .dockerignore
+docker-compose.yml
+deploy
 **/*.md

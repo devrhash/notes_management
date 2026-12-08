@@ -1,0 +1,6 @@
+# Caddy gets and renews the https certificate for DOMAIN by itself.
+# The DNS A record of DOMAIN must point to this server, and ports 80 and 443 must be open.
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:8000
+}

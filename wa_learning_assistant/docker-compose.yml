@@ -1,0 +1,46 @@
+# Production on one VPS (for example Hetzner or Contabo), when you do not use Render (see ../render.yaml).
+# Supabase holds the database, the sign-in and the audio files, so this server runs no database:
+#   app   - FastAPI with the built frontend (see Dockerfile); it uses DATABASE_URL from .env (Supabase)
+#   caddy - https on ports 80 and 443, with a free certificate; sends each request to app:8000
+#
+# The .env file next to this file must have the app secrets (see .env.example) and also:
+#   DATABASE_URL=<Supabase → Connect → Session pooler, port 5432>
+#   DOMAIN=notes.example.com
+# Start:  docker compose up -d
+# Logs:   docker compose logs -f app
+# Jobs (cron on the server):
+#   0 2 * * *  cd /opt/learning-assistant && docker compose exec -T app python -m scripts.jobs nightly
+#   0 * * * *  cd /opt/learning-assistant && docker compose exec -T app python -m scripts.jobs reminders
+
+services:
+  app:
+    image: learning-assistant:latest
+    build:
+      context: .
+      args:
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
+        VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY:-}
+    restart: unless-stopped
+    env_file: .env
+    # No "ports": Caddy reaches the app at app:8000.
+    mem_limit: 450m
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+    mem_limit: 64m
+
+volumes:
+  caddy_data:
+  caddy_config:
