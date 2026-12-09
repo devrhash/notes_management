@@ -7,7 +7,7 @@ from typing import Annotated
 from pydantic import AfterValidator, BaseModel, Field
 
 from app import mindmap
-from app.models import Note, NoteComment, NoteShare, Question, Topic, User, Word
+from app.models import Note, NoteComment, NoteShare, Question, Topic, User, WhatsAppSubscription, Word
 from app.services.search import SearchHit
 from app.services.words import details_of
 from app.textformat import MAX_NOTE_MARKDOWN
@@ -247,3 +247,50 @@ class PublicKeyOut(BaseModel):
 
 class SentOut(BaseModel):
     sent: int
+
+
+# ---- WhatsApp ------------------------------------------------------------------------------------------------
+
+
+class WhatsAppLinkedOut(BaseModel):
+    phone: str
+    opted_out: bool
+
+
+class WhatsAppStatusOut(BaseModel):
+    available: bool  # False: the server has no Twilio settings
+    number: str  # the app's WhatsApp number: send "LINK <code>" to it
+    linked: WhatsAppLinkedOut | None
+
+
+class WhatsAppCodeOut(BaseModel):
+    code: str
+    message: str  # what to send, for example "LINK 123456"
+    number: str
+    expires_at: UtcDatetime
+
+
+class WhatsAppNumberIn(BaseModel):
+    phone: str = Field(min_length=8, max_length=32, description="With the country code, e.g. +919876543210")
+    name: str = Field("", max_length=120)
+
+
+class WhatsAppSubscriberOut(BaseModel):
+    contact_id: int
+    name: str
+    phone: str
+    confirmed: bool  # the person sent LINK <code> from the number
+    stopped: bool  # the person sent STOP
+    is_me: bool  # the signed-in user's own linked number
+    created_at: UtcDatetime
+
+    @classmethod
+    def of(cls, s: WhatsAppSubscription, user: User) -> WhatsAppSubscriberOut:
+        c = s.contact
+        return cls(contact_id=c.id, name=c.name or (c.user.name if c.user else ""), phone=c.phone,
+                   confirmed=c.verified, stopped=c.opted_out, is_me=c.user_id == user.id, created_at=s.created_at)
+
+
+class WhatsAppAddedOut(BaseModel):
+    subscriber: WhatsAppSubscriberOut
+    code: WhatsAppCodeOut | None  # None: the number is already confirmed

@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.adapters.storage import LocalStorage
+from app.adapters.whatsapp import twilio_signature
 from app.config import AppConfig, ProviderConfig, Settings
 from app.container import Container
 from app.interfaces import (
@@ -16,6 +17,8 @@ from app.interfaces import (
     QuestionError,
     SubscriptionGone,
     TranscriptionError,
+    WhatsAppError,
+    WhatsAppMessage,
     WordDetails,
     WordLookupError,
 )
@@ -136,6 +139,37 @@ class FakeWordExplainer(SlowCall):
                            related=("other idea",))
 
 
+class FakeWhatsApp(SlowCall):
+    """Stands in for Twilio: keeps each message, and checks signatures like Twilio does (with AUTH_TOKEN)."""
+
+    AUTH_TOKEN = "twilio-test-token"
+
+    def __init__(self, fail=False):
+        self.fail = fail
+        self.sent: list[WhatsAppMessage] = []
+
+    def send(self, message):
+        self.check_no_connection_held()
+        if self.fail:
+            raise WhatsAppError("63016: outside the 24-hour window")
+        self.sent.append(message)
+
+    def valid_signature(self, url, params, signature):
+        return bool(signature) and twilio_signature(self.AUTH_TOKEN, url, params) == signature
+
+    def to(self, phone: str) -> list[WhatsAppMessage]:
+        return [m for m in self.sent if m.to == phone]
+
+    @property
+    def last(self) -> WhatsAppMessage:
+        return self.sent[-1]
+
+
+@pytest.fixture
+def whatsapp():
+    return FakeWhatsApp()
+
+
 @pytest.fixture
 def word_explainer():
     return FakeWordExplainer()
@@ -162,9 +196,9 @@ def mind_mapper():
 
 
 @pytest.fixture
-def container(tmp_path, notifier, transcriber, mind_mapper, question_maker, word_explainer):
+def container(tmp_path, notifier, transcriber, mind_mapper, question_maker, word_explainer, whatsapp):
     session_factory = make_session_factory(f"sqlite:///{tmp_path / 'test.db'}")
-    for fake in (notifier, transcriber, mind_mapper, question_maker, word_explainer):
+    for fake in (notifier, transcriber, mind_mapper, question_maker, word_explainer, whatsapp):
         fake.engine = session_factory.kw["bind"]
     return Container(
         session_factory=session_factory,
@@ -177,6 +211,8 @@ def container(tmp_path, notifier, transcriber, mind_mapper, question_maker, word
         cfg=AppConfig(recent_topics=3, max_upload_mb=1),
         vapid_public_key="BPublicKey",
         word_explainer=word_explainer,
+        whatsapp=whatsapp,
+        whatsapp_number="+14155238886",
     )
 
 

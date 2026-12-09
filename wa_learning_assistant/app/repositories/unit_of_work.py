@@ -24,6 +24,12 @@ from app.repositories.push_subscriptions import PushSubscriptionRepository
 from app.repositories.questions import QuestionRepository, ReviewLogRepository
 from app.repositories.topics import TopicRepository
 from app.repositories.users import UserRepository
+from app.repositories.whatsapp import (
+    WhatsAppCardRepository,
+    WhatsAppCodeRepository,
+    WhatsAppContactRepository,
+    WhatsAppSubscriptionRepository,
+)
 from app.repositories.words import WordRepository
 
 
@@ -40,6 +46,10 @@ class UnitOfWork:
         self.review_logs = ReviewLogRepository(session)
         self.push_subscriptions = PushSubscriptionRepository(session)
         self.words = WordRepository(session)
+        self.wa_contacts = WhatsAppContactRepository(session)
+        self.wa_codes = WhatsAppCodeRepository(session)
+        self.wa_subscriptions = WhatsAppSubscriptionRepository(session)
+        self.wa_cards = WhatsAppCardRepository(session)
 
     def flush(self) -> None:
         self.session.flush()

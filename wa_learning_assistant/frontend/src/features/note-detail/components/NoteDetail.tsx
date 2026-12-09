@@ -7,6 +7,7 @@ import { MindMapEditor, MindMapView } from '@/features/mindmap'
 import { NoteCard, useDeleteNote, useNote } from '@/features/notes'
 import { QuestionsPanel } from '@/features/review'
 import { SharePanel } from '@/features/sharing'
+import { NoteWhatsAppPanel, useWhatsAppStatus } from '@/features/whatsapp'
 import { useTopicWords, useWordPanel, WordLookup } from '@/features/words'
 
 function Section({ title, icon, children }: { title: string; icon: string; children: ReactNode }) {
@@ -39,6 +40,7 @@ export function NoteDetail({ noteId, afterDelete }: { noteId: number; afterDelet
   const { data: note, isLoading, error } = useNote(noteId)
   const deleteNote = useDeleteNote()
   const { openWord } = useWordPanel()
+  const { data: whatsapp } = useWhatsAppStatus()
   // Words are kept under your topic of the note, so only the owner of a filed note can look up words.
   const canLookUp = !!note?.is_owner && note.topic_id !== null
   const { data: words } = useTopicWords(note?.topic_id ?? null, { subtopics: false, enabled: canLookUp })
@@ -110,6 +112,12 @@ export function NoteDetail({ noteId, afterDelete }: { noteId: number; afterDelet
       {note.is_owner && (
         <Section title="Share" icon="🤝">
           <SharePanel noteId={note.id} />
+        </Section>
+      )}
+
+      {whatsapp?.available && note.status === 'ready' && (
+        <Section title="Questions on WhatsApp" icon="💬">
+          <NoteWhatsAppPanel noteId={note.id} isOwner={note.is_owner} />
         </Section>
       )}
 

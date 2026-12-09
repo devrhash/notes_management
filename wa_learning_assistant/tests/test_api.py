@@ -59,7 +59,7 @@ def test_topic_counts_include_every_level_below_and_need_a_fixed_number_of_queri
 
     def selects_for(path: str) -> tuple[int, list]:
         statements: list[str] = []
-        listener = lambda _conn, _cursor, sql, *_args: statements.append(sql)  # noqa: E731
+        listener = lambda _conn, _cursor, sql, *_args: statements.append(sql)
         engine = container.session_factory.kw["bind"]
         event.listen(engine, "before_cursor_execute", listener)
         try:

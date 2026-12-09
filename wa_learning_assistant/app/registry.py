@@ -11,6 +11,7 @@ from app.adapters.notifiers import ConsoleNotifier, WebPushNotifier
 from app.adapters.questionmakers import LLMQuestionMaker
 from app.adapters.storage import LocalStorage, S3Storage
 from app.adapters.transcribers import DeepgramTranscriber, FallbackTranscriber, FasterWhisperTranscriber
+from app.adapters.whatsapp import TwilioWhatsApp
 from app.adapters.wordexplainers import LLMWordExplainer
 from app.config import ProviderConfig, Secrets
 from app.interfaces import (
@@ -20,6 +21,7 @@ from app.interfaces import (
     Storage,
     TokenVerifier,
     Transcriber,
+    WhatsAppSender,
     WordExplainer,
 )
 
@@ -85,3 +87,12 @@ def build_word_explainer(cfg: ProviderConfig | None, secrets: Secrets) -> WordEx
 
 def build_token_verifier(secrets: Secrets) -> TokenVerifier:
     return SupabaseTokenVerifier(supabase_url=secrets.supabase_url, jwt_secret=secrets.supabase_jwt_secret)
+
+
+def build_whatsapp(secrets: Secrets) -> WhatsAppSender | None:
+    """WhatsApp through Twilio, only when its three settings are there. Without them the app has no WhatsApp."""
+    if not (secrets.twilio_account_sid and secrets.twilio_auth_token and secrets.twilio_whatsapp_from):
+        return None
+    return TwilioWhatsApp(secrets.twilio_account_sid, secrets.twilio_auth_token, secrets.twilio_whatsapp_from,
+                          {"question": secrets.twilio_content_question, "answer": secrets.twilio_content_answer,
+                           "reminder": secrets.twilio_content_reminder})

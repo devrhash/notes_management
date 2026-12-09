@@ -67,6 +67,26 @@ Cron lines:
 0 * * * *  cd /path/to/wa_learning_assistant && .venv/bin/python -m scripts.jobs reminders
 ```
 
+## Study questions on WhatsApp (Twilio)
+Optional: it is on when `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and `TWILIO_WHATSAPP_FROM` are set
+(`app/services/whatsapp.py`, `app/adapters/whatsapp.py`).
+
+- **Your own number:** Settings → WhatsApp → **Link my WhatsApp number** shows a code. Send `LINK <code>` from your
+  phone to the app's number. The number then gets your own due questions.
+- **Any number, for one note (owner):** on the note page, **Questions on WhatsApp** → add a number. The person needs no
+  account. They must send `LINK <code>` from that number before anything is sent (proof and consent).
+- **A shared note (recipient):** **Get questions on WhatsApp** on the note. It needs your linked number.
+- A subscriber gets the note's existing questions at once, and every question made later. Each person has their own
+  FSRS schedule (`whatsapp_cards`); the owner's schedule stays in `questions.fsrs_card`, the same as the Review page.
+- The conversation: one reminder a day at the review hour → **Start review** → question → **Show answer** →
+  **Again / Hard / Good** → the next question. Typed replies also work: `START`, `0`, `1`–`4`, `STOP`, `HELP`.
+- The reminder is sent by `scripts/jobs.py reminders` (with the push reminder). WhatsApp allows a message that starts
+  a conversation only as an approved template, so in production set `TWILIO_CONTENT_REMINDER` to an approved one.
+- Buttons: make the templates one time with `.venv/bin/python -m scripts.twilio_templates [--submit]` and set the
+  printed `TWILIO_CONTENT_*`. Without them, the messages are text and people type their replies.
+- In Twilio, set the webhook ("When a message comes in") to `https://<your domain>/api/whatsapp/webhook`, method
+  POST. The webhook accepts only requests with a valid `X-Twilio-Signature`.
+
 ## Users, sharing and comments
 - Users sign in with **Supabase Auth** (email and password). The server checks each Supabase access token and
   makes a `users` row at the first request. Each user sees only their own notes, topics and devices.

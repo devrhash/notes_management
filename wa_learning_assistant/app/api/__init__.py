@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
-from app.api import notes, push, reviews, search, shared, topics, words
+from app.api import notes, push, reviews, search, shared, topics, whatsapp, words
 from app.api.deps import UowDep, UserDep, current_user
 from app.api.schemas import MeOut, MeUpdate
 from app.services import users
@@ -46,4 +46,7 @@ _private.include_router(topics.router)
 _private.include_router(words.router)
 _private.include_router(search.router)
 _private.include_router(push.router)
+_private.include_router(whatsapp.router)
 api_router.include_router(_private)
+# Public, but checked with Twilio's signature.
+api_router.include_router(whatsapp.webhook_router)

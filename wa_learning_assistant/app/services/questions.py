@@ -146,6 +146,13 @@ def review(uow: UnitOfWork, q: Question, rating: int, now: datetime, duration_ms
     return q
 
 
+def schedule(card_json: str | None, rating: int, now: datetime) -> tuple[str, datetime]:
+    """The next state of a card after one answer: (the card as JSON, its next due time). None: a new card."""
+    card = Card.from_json(card_json) if card_json else Card(due=now)
+    card, _ = _scheduler.review_card(card, Rating(rating), now)
+    return card.to_json(), card.due
+
+
 def retire(q: Question) -> None:
     """The user said the question is wrong: it is not asked again. It stays for the history."""
     q.active = False

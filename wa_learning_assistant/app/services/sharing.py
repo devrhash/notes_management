@@ -58,6 +58,12 @@ def unshare(uow: UnitOfWork, note: Note, recipient_id: str) -> None:
     s = uow.shares.find(note.id, recipient_id)
     if s is not None:
         uow.shares.delete(s)
+    # The former recipient's WhatsApp number stops getting the questions of this note.
+    contact = uow.wa_contacts.by_user(recipient_id)
+    if contact is not None:
+        sub = uow.wa_subscriptions.find(note.id, contact.id)
+        if sub is not None and sub.added_by_id == recipient_id:
+            uow.wa_subscriptions.delete(sub)
 
 
 def shares_of(uow: UnitOfWork, note: Note) -> list[NoteShare]:

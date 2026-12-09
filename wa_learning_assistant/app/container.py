@@ -13,6 +13,7 @@ from app.interfaces import (
     Storage,
     TokenVerifier,
     Transcriber,
+    WhatsAppSender,
     WordExplainer,
 )
 from app.models import make_session_factory
@@ -23,6 +24,7 @@ from app.registry import (
     build_storage,
     build_token_verifier,
     build_transcriber,
+    build_whatsapp,
     build_word_explainer,
 )
 from app.repositories import UnitOfWork, UnitOfWorkFactory
@@ -40,6 +42,9 @@ class Container:
     cfg: AppConfig
     vapid_public_key: str
     word_explainer: WordExplainer | None = None  # None: no word look-up
+    whatsapp: WhatsAppSender | None = None  # None: no WhatsApp (the TWILIO_* settings are not set)
+    whatsapp_number: str = ""  # the app's WhatsApp number, shown to users: they send "LINK <code>" to it
+    whatsapp_webhook_url: str = ""  # the public URL Twilio calls, when it differs from the URL the server sees
 
     def unit_of_work(self) -> UnitOfWork:
         """A new session and its repositories. Use it in a with block, so the session closes."""
@@ -58,4 +63,7 @@ def build_container(settings: Settings) -> Container:
         cfg=settings.app,
         vapid_public_key=settings.secrets.vapid_public_key,
         word_explainer=build_word_explainer(settings.word_details, settings.secrets),
+        whatsapp=build_whatsapp(settings.secrets),
+        whatsapp_number=settings.secrets.twilio_whatsapp_from.removeprefix("whatsapp:"),
+        whatsapp_webhook_url=settings.secrets.twilio_webhook_url,
     )

@@ -14,7 +14,7 @@ import logging
 
 from app.config import load_settings
 from app.container import build_container
-from app.services import questions
+from app.services import questions, whatsapp
 
 log = logging.getLogger("jobs")
 
@@ -32,6 +32,8 @@ def main(argv: list[str] | None = None) -> None:
         else:
             sent = questions.send_review_reminders(uow, c.notifier)
             log.info("Review reminders sent to %s users", sent)
+            sent = whatsapp.send_reminders(uow, c.whatsapp)
+            log.info("WhatsApp review reminders sent to %s numbers", sent)
 
 
 if __name__ == "__main__":

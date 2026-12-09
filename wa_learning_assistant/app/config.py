@@ -41,6 +41,14 @@ class Secrets(BaseModel):
     gemini_api_key: str = ""
     anthropic_api_key: str = ""
     openai_api_key: str = ""
+    # WhatsApp through Twilio (all optional: without them the app has no WhatsApp). See app/adapters/whatsapp.py.
+    twilio_account_sid: str = ""
+    twilio_auth_token: str = ""
+    twilio_whatsapp_from: str = ""  # the app's WhatsApp number, for example +14155238886 (the Twilio sandbox)
+    twilio_content_question: str = ""  # Content SID (HX…) of the "Show answer" button template
+    twilio_content_answer: str = ""  # Content SID of the Again / Hard / Good button template
+    twilio_content_reminder: str = ""  # Content SID of the approved "Start review" template
+    twilio_webhook_url: str = ""  # the public webhook URL, if the server sees a different one (a proxy)
 
     @classmethod
     def from_env(cls) -> Secrets:

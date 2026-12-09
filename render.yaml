@@ -17,6 +17,8 @@
 #   VAPID_*          the same keys as now; new keys make every push subscription invalid
 #   S3_*             Supabase → Storage → S3 connection (endpoint and access keys)
 #   DEEPGRAM_API_KEY, GEMINI_API_KEY  from your .env
+#   TWILIO_*         WhatsApp: Account SID, Auth Token, the WhatsApp number (+1415…), and the Content SIDs from
+#                    scripts/twilio_templates.py. Set the webhook in Twilio to https://<domain>/api/whatsapp/webhook
 # Write a value with no quotes and no comment after it.
 
 services:
@@ -58,6 +60,18 @@ services:
       - key: S3_ACCESS_KEY_ID
         sync: false
       - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_WHATSAPP_FROM
+        sync: false
+      - key: TWILIO_CONTENT_QUESTION
+        sync: false
+      - key: TWILIO_CONTENT_ANSWER
+        sync: false
+      - key: TWILIO_CONTENT_REMINDER
         sync: false
 
   # Each night at 02:00 in India: make study questions for the notes that changed.
@@ -131,6 +145,36 @@ services:
           type: web
           name: learning-assistant
           envVarKey: S3_SECRET_ACCESS_KEY
+      - key: TWILIO_ACCOUNT_SID
+        fromService:
+          type: web
+          name: learning-assistant
+          envVarKey: TWILIO_ACCOUNT_SID
+      - key: TWILIO_AUTH_TOKEN
+        fromService:
+          type: web
+          name: learning-assistant
+          envVarKey: TWILIO_AUTH_TOKEN
+      - key: TWILIO_WHATSAPP_FROM
+        fromService:
+          type: web
+          name: learning-assistant
+          envVarKey: TWILIO_WHATSAPP_FROM
+      - key: TWILIO_CONTENT_QUESTION
+        fromService:
+          type: web
+          name: learning-assistant
+          envVarKey: TWILIO_CONTENT_QUESTION
+      - key: TWILIO_CONTENT_ANSWER
+        fromService:
+          type: web
+          name: learning-assistant
+          envVarKey: TWILIO_CONTENT_ANSWER
+      - key: TWILIO_CONTENT_REMINDER
+        fromService:
+          type: web
+          name: learning-assistant
+          envVarKey: TWILIO_CONTENT_REMINDER
 
   # Each hour: send the daily review reminder to the users whose morning it is (it checks each user's time zone).
   - type: cron
@@ -203,3 +247,33 @@ services:
           type: web
           name: learning-assistant
           envVarKey: S3_SECRET_ACCESS_KEY
+      - key: TWILIO_ACCOUNT_SID
+        fromService:
+          type: web
+          name: learning-assistant
+          envVarKey: TWILIO_ACCOUNT_SID
+      - key: TWILIO_AUTH_TOKEN
+        fromService:
+          type: web
+          name: learning-assistant
+          envVarKey: TWILIO_AUTH_TOKEN
+      - key: TWILIO_WHATSAPP_FROM
+        fromService:
+          type: web
+          name: learning-assistant
+          envVarKey: TWILIO_WHATSAPP_FROM
+      - key: TWILIO_CONTENT_QUESTION
+        fromService:
+          type: web
+          name: learning-assistant
+          envVarKey: TWILIO_CONTENT_QUESTION
+      - key: TWILIO_CONTENT_ANSWER
+        fromService:
+          type: web
+          name: learning-assistant
+          envVarKey: TWILIO_CONTENT_ANSWER
+      - key: TWILIO_CONTENT_REMINDER
+        fromService:
+          type: web
+          name: learning-assistant
+          envVarKey: TWILIO_CONTENT_REMINDER

@@ -142,3 +142,30 @@ class WordExplainer(Protocol):
     def explain(self, term: str, topic: str) -> WordDetails:
         """Explain a word or a short phrase. topic (e.g. "physics/optics") helps to pick the correct meaning.
         Raise WordLookupError on failure."""
+
+
+class WhatsAppError(Exception):
+    """The WhatsApp provider (Twilio) did not accept the message."""
+
+
+@dataclass(frozen=True)
+class WhatsAppMessage:
+    """One outgoing WhatsApp message.
+
+    kind picks the button template of the provider: "question" (a Show answer button), "answer" (rating buttons),
+    "reminder" (a Start review button; an approved template, so it can start a conversation), or "text".
+    Without a template for the kind, the provider sends text + "\n\n" + hint, and the person replies by typing."""
+
+    to: str  # E.164, for example +919876543210
+    text: str
+    kind: str = "text"
+    hint: str = ""  # the typed-reply instructions, only for a message without buttons
+    variables: dict[str, str] = field(default_factory=dict)  # template values; default {"1": text}
+
+
+class WhatsAppSender(Protocol):
+    def send(self, message: WhatsAppMessage) -> None:
+        """Send one message. Raise WhatsAppError on failure."""
+
+    def valid_signature(self, url: str, params: dict[str, str], signature: str) -> bool:
+        """True when an incoming webhook request really comes from the provider."""

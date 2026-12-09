@@ -107,6 +107,8 @@ class Note(Base):
     # SQLite does not enforce ON DELETE CASCADE, so the ORM deletes these with the note.
     chunks: Mapped[list[NoteChunk]] = relationship(cascade="all, delete-orphan")
     questions: Mapped[list[Question]] = relationship(back_populates="note", cascade="all, delete-orphan")
+    whatsapp_subscriptions: Mapped[list[WhatsAppSubscription]] = relationship(back_populates="note",
+                                                                              cascade="all, delete-orphan")
 
 
 class NoteShare(Base):
@@ -178,6 +180,8 @@ class Question(Base):
 
     note: Mapped[Note] = relationship(back_populates="questions")
     logs: Mapped[list[ReviewLog]] = relationship(cascade="all, delete-orphan")
+    # The review state of each WhatsApp contact that gets this question (not the owner: see fsrs_card above).
+    whatsapp_cards: Mapped[list[WhatsAppCard]] = relationship(cascade="all, delete-orphan")
 
 
 class ReviewLog(Base):
@@ -224,6 +228,92 @@ class PushSubscription(Base):
     auth: Mapped[str] = mapped_column(String(255))
     user_agent: Mapped[str] = mapped_column(String(255), default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+# ---- WhatsApp (Twilio) -------------------------------------------------------------------------------------
+
+
+class WhatsAppContact(Base):
+    """One WhatsApp number that gets study questions. Two kinds:
+    - linked to a user (user_id set): the user's own number. It gets the user's own due questions, and the
+      questions of shared notes that the user subscribed to.
+    - a number that an owner added (user_id empty): a person without an account. It gets only the questions of
+      the notes that the owner subscribed it to.
+    Nothing is sent until the person proves the number: they send "LINK <code>" from it (see WhatsAppCode)."""
+
+    __tablename__ = "whatsapp_contacts"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    phone: Mapped[str] = mapped_column(String(20), unique=True)  # E.164, for example +919876543210
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
+    name: Mapped[str] = mapped_column(String(120), default="")
+    added_by_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    opted_out: Mapped[bool] = mapped_column(Boolean, default=False)  # the person sent STOP
+    # For a contact without an account; a linked contact uses the time zone and hour of its user.
+    timezone: Mapped[str] = mapped_column(String(64), default="UTC")
+    review_hour: Mapped[int] = mapped_column(Integer, default=8)
+    last_reminder_on: Mapped[date | None] = mapped_column(Date)  # local date: one reminder a day
+    # The question on the screen now: "Show answer" and the rating buttons apply to it.
+    current_question_id: Mapped[int | None] = mapped_column(Integer)
+    answer_shown: Mapped[bool] = mapped_column(Boolean, default=False)
+    # WhatsApp allows free-form messages and buttons only for 24 hours after the person's last message.
+    last_inbound_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    user: Mapped[User | None] = relationship(foreign_keys=[user_id])
+    subscriptions: Mapped[list[WhatsAppSubscription]] = relationship(back_populates="contact",
+                                                                     cascade="all, delete-orphan")
+    cards: Mapped[list[WhatsAppCard]] = relationship(back_populates="contact", cascade="all, delete-orphan")
+
+
+class WhatsAppCode(Base):
+    """A one-time code. The person sends "LINK <code>" to the app's WhatsApp number from their phone.
+    user_id set: link the sending number to this user. contact_id set: confirm the number the owner added
+    (it must come from that number)."""
+
+    __tablename__ = "whatsapp_codes"
+
+    code: Mapped[str] = mapped_column(String(12), primary_key=True)
+    user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    contact_id: Mapped[int | None] = mapped_column(ForeignKey("whatsapp_contacts.id", ondelete="CASCADE"),
+                                                   index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class WhatsAppSubscription(Base):
+    """A contact gets the questions of this note: the existing ones and the ones made later."""
+
+    __tablename__ = "whatsapp_subscriptions"
+    __table_args__ = (UniqueConstraint("note_id", "contact_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    note_id: Mapped[int] = mapped_column(ForeignKey("notes.id", ondelete="CASCADE"), index=True)
+    contact_id: Mapped[int] = mapped_column(ForeignKey("whatsapp_contacts.id", ondelete="CASCADE"), index=True)
+    added_by_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+    note: Mapped[Note] = relationship(back_populates="whatsapp_subscriptions")
+    contact: Mapped[WhatsAppContact] = relationship(back_populates="subscriptions")
+
+
+class WhatsAppCard(Base):
+    """The spaced-repetition state of one question for one contact. A question without a card is new: it is due
+    at once. Each person has their own schedule, so the owner's reviews do not change it."""
+
+    __tablename__ = "whatsapp_cards"
+    __table_args__ = (UniqueConstraint("contact_id", "question_id"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    contact_id: Mapped[int] = mapped_column(ForeignKey("whatsapp_contacts.id", ondelete="CASCADE"), index=True)
+    question_id: Mapped[int] = mapped_column(ForeignKey("questions.id", ondelete="CASCADE"), index=True)
+    fsrs_card: Mapped[str] = mapped_column(Text)  # fsrs.Card as JSON
+    due: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    reviews: Mapped[int] = mapped_column(Integer, default=0)
+    last_rating: Mapped[int | None] = mapped_column(Integer)  # 1 Again, 2 Hard, 3 Good, 4 Easy
+    last_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    contact: Mapped[WhatsAppContact] = relationship(back_populates="cards")
 
 
 def _check_schema(engine) -> None:

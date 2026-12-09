@@ -2,6 +2,7 @@ import { ReadingControls } from '@/components/layout'
 import { Button, Card, PageHeader } from '@/components/ui'
 import { useAuth } from '@/features/auth'
 import { NotificationSettings } from '@/features/notifications'
+import { WhatsAppSettings } from '@/features/whatsapp'
 
 export function SettingsPage() {
   const { signOut, email, name } = useAuth()
@@ -21,6 +22,10 @@ export function SettingsPage() {
         <Card style={{ display: 'grid', gap: 'var(--space-3)' }}>
           <h2 style={{ fontSize: '1rem' }}>Notifications</h2>
           <NotificationSettings />
+        </Card>
+        <Card style={{ display: 'grid', gap: 'var(--space-3)' }}>
+          <h2 style={{ fontSize: '1rem' }}>WhatsApp</h2>
+          <WhatsAppSettings />
         </Card>
         <Card style={{ display: 'grid', gap: 'var(--space-3)' }}>
           <h2 style={{ fontSize: '1rem' }}>Account</h2>

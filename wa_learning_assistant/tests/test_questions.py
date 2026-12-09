@@ -1,6 +1,6 @@
 import json
 import sqlite3
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import httpx
 import pytest
@@ -229,14 +229,15 @@ def test_reminder_comes_once_a_day_at_the_users_morning(client, container, notif
     subscribe(client, "https://push.example/alice")
     client.post(f"/api/notes/{make_note(client)}/questions/generate")
     notifier.sent.clear()
-    day = datetime(2026, 12, 5, tzinfo=UTC)
+    # Tomorrow at 00:00 UTC: the questions made now are due by then. (A fixed date fails once it is in the past.)
+    day = datetime.combine(datetime.now(UTC).date() + timedelta(days=1), datetime.min.time(), tzinfo=UTC)
 
     with container.unit_of_work() as uow:
         assert svc.send_review_reminders(uow, container.notifier, day + timedelta(hours=1)) == 0  # 06:30 there
         assert svc.send_review_reminders(uow, container.notifier, day + timedelta(hours=3)) == 1  # 08:30 there
         assert notifier.last.url == "/review" and notifier.last.body == "You have 4 questions to review today."
         assert svc.send_review_reminders(uow, container.notifier, day + timedelta(hours=5)) == 0  # once a day
-        assert uow.users.get("u-alice").last_review_push_on == date(2026, 12, 5)
+        assert uow.users.get("u-alice").last_review_push_on == day.date()
         assert svc.send_review_reminders(uow, container.notifier, day + timedelta(hours=27)) == 1  # next morning
 
 
